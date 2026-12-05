@@ -7,19 +7,18 @@
 %------------------------------------------------------------
 % Metadata Proposal
 %------------------------------------------------------------
-% TODO: Ganti metadata di bawah ini dengan data Anda sendiri
-\titleind{JUDUL BAHASA INDONESIA}
-\titleeng{JUDUL BAHASA INGGRIS}
-\fullname{NAMA LENGKAP}
-\idnum{NIM}
-\degree{JENJANG}
-\gelar{GELAR}
-\yearsubmit{TAHUN}
-\program{PROGRAM STUDI}
-\dept{DEPARTEMEN}
-\firstsupervisor{NAMA DOSEN PEMBIMBING}
-\firstexaminer{NAMA DOSEN PENGUJI 1}
-\secondexaminer{NAMA DOSEN PENGUJI 2}
+\titleind{Evaluasi Test Impact Analysis (TIA) Berbasis Dependency untuk Seleksi Automated End-to-End Test Menggunakan Playwright dalam Continuous Integration}
+\titleeng{Evaluation of Dependency-Based Test Impact Analysis for Automated End-to-End Test Selection Using Playwright in Continuous Integration}
+\fullname{Muhammad Ilham Rajo Sikumbang}
+\idnum{23/515971/PA/22042}
+\degree{Sarjana}
+\gelar{Sarjana Komputer}
+\yearsubmit{2026}
+\program{Ilmu Komputer}
+\dept{Ilmu Komputer dan Elektronika}
+\firstsupervisor{Drs. Medi, M.Kom.}
+\firstexaminer{}
+\secondexaminer{}
 
 %------------------------------------------------------------
 % Packages
@@ -32,13 +31,32 @@
 \usepackage{booktabs}
 \usepackage{longtable}
 \usepackage{tabularx}
+\usepackage{ragged2e}
 \usepackage{multirow}
 \usepackage{float}
 \usepackage{listings}
 \usepackage{xcolor}
+\usepackage{colortbl}
+\definecolor{gantt1}{HTML}{4472C4}
+\definecolor{gantt2}{HTML}{ED7D31}
+\definecolor{gantt3}{HTML}{70AD47}
+\definecolor{gantt4}{HTML}{FFC000}
+\definecolor{gantt5}{HTML}{5B9BD5}
+\definecolor{gantt6}{HTML}{A5A5A5}
+\definecolor{gantt7}{HTML}{7030A0}
+\definecolor{gantt8}{HTML}{C0504D}
+\definecolor{gantt9}{HTML}{2E75B6}
+
+% Nonaktifkan pemenggalan kata (hyphenation)
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\tolerance=2000
+\emergencystretch=3em
 \usepackage{hyperref}
 \usepackage{url}
 \usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, calc, fit, backgrounds}
 
 % Code listing style
 \lstset{
@@ -87,17 +105,19 @@
 \tableofcontents
 
 \abstractind
-% TODO: Tulis intisari dalam Bahasa Indonesia di sini (150-250 kata).
-% Jelaskan latar belakang, tujuan, metode, dan hasil penelitian.
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.
+Pelaksanaan automated end-to-end testing secara menyeluruh pada setiap perubahan kode dalam Continuous Integration dapat meningkatkan waktu eksekusi pengujian. Test Impact Analysis (TIA) dapat digunakan untuk mengidentifikasi bagian perangkat lunak yang terdampak perubahan, kemudian hasil analisis tersebut digunakan sebagai dasar Regression Test Selection untuk memilih subset test yang relevan. Penelitian ini bertujuan mengevaluasi Test Impact Analysis berbasis dependency untuk seleksi automated end-to-end test menggunakan Playwright dalam Continuous Integration. Evaluasi dilakukan dengan membandingkan full regression testing sebagai baseline dengan selective testing berbasis hasil TIA. Perubahan source code diberikan secara terkontrol, kemudian dependency antar modul dianalisis untuk menentukan bagian aplikasi yang terdampak. Karena automated E2E test tidak memiliki tautan statis ke source code, hasil analisis tersebut diterjemahkan melalui pemetaan modul ke test yang disusun dan divalidasi secara eksplisit, lalu digabungkan dengan aturan prioritas dan mekanisme fallback konservatif. Pengukuran dilakukan terhadap tiga aspek utama, yaitu test reduction, execution-time reduction, dan selection correctness, yaitu kemampuan selected test suite mempertahankan test yang mendeteksi kegagalan. Perbandingan kedua pendekatan digunakan untuk mengevaluasi sejauh mana TIA berbasis dependency dapat mengurangi beban pengujian dengan tetap mempertahankan deteksi kegagalan. Penelitian ini diharapkan memberikan gambaran mengenai kelayakan penerapan Test Impact Analysis berbasis dependency pada automated end-to-end testing menggunakan Playwright dalam lingkungan Continuous Integration, sekaligus menunjukkan peran pemetaan modul ke test sebagai komponen yang menentukan hasil seleksi.
+
+\vspace{0.5cm}
+\noindent\textbf{Kata Kunci:} Test Impact Analysis, dependency analysis, regression test selection, end-to-end testing, Playwright, Continuous Integration.
 \endabstractind
 
 \abstracteng
-% TODO: Write abstract in English here (150-250 words).
-% Explain background, objectives, methods, and results.
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.
+Executing the complete automated end-to-end test suite for every code change in a Continuous Integration environment can increase test execution time. Test Impact Analysis (TIA) can be used to identify parts of a software system affected by code changes, and the analysis results can subsequently serve as the basis for Regression Test Selection to select a relevant subset of tests. This study aims to evaluate dependency-based Test Impact Analysis for selecting automated end-to-end tests using Playwright in Continuous Integration. The evaluation compares full regression testing as the baseline with selective testing based on TIA results. Controlled source code changes are introduced, and dependencies between modules are analyzed to determine the affected parts of the application. Because automated end-to-end tests have no static link to the source code, the analysis results are translated through an explicitly constructed and validated module-to-test mapping, which is then combined with a priority rule and a conservative fallback mechanism. The evaluation focuses on three main aspects: test reduction, execution-time reduction, and selection correctness, defined as the ability of the selected test suite to retain tests that detect failures. The comparison between the two approaches is used to evaluate the extent to which dependency-based TIA can reduce testing effort while preserving failure detection. This study is expected to provide insight into the feasibility of applying dependency-based Test Impact Analysis to automated end-to-end testing using Playwright in a Continuous Integration environment, and to highlight the role of module-to-test mapping as a component that determines selection outcomes.
+
+\vspace{0.5cm}
+\noindent\textbf{Keywords:} Test Impact Analysis, dependency analysis, regression test selection, end-to-end testing, Playwright, Continuous Integration.
 \endabstracteng
 
 %------------------------------------------------------------

@@ -2,73 +2,82 @@
 
 \section{Latar Belakang}
 
-% TODO: Tulis latar belakang penelitian Anda di sini.
-% Jelaskan konteks, urgensi, dan relevansi topik yang dipilih.
-% Rujuk pada penelitian terdahulu dan data sekunder jika ada.
+Continuous Integration (CI) mendorong integrasi perubahan kode secara berkala disertai proses verifikasi otomatis untuk memberikan umpan balik terhadap kondisi perangkat lunak. Kajian sistematis \citep{soares2022} menunjukkan bahwa CI memiliki berbagai pengaruh terhadap proses pengembangan perangkat lunak dan bahwa aktivitas pengujian serta otomatisasi merupakan bagian penting dalam praktik tersebut. Semakin sering perubahan diintegrasikan, semakin sering pula proses pengujian dapat dijalankan.
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
+Salah satu aktivitas penting dalam proses tersebut adalah regression testing, yaitu pengujian yang dilakukan untuk memastikan bahwa perubahan terbaru perangkat lunak tidak merusak perubahan sebelumnya yang telah berjalan. Seiring evolusi perangkat lunak, biaya regression testing dapat meningkat karena semakin banyak test yang perlu dieksekusi kembali. \citet{engstrom2010} menjelaskan bahwa Regression Test Selection (RTS) merupakan salah satu pendekatan dalam regression testing yang menentukan test case yang perlu dieksekusi kembali untuk memverifikasi perilaku perangkat lunak setelah mengalami perubahan. Mereka juga menunjukkan bahwa teknik RTS memiliki karakteristik dan trade-off yang berbeda bergantung pada konteks sistem dan perubahan yang diuji.
 
-Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi architecto beatae vitae dicta sunt explicabo. Nemo enim ipsam voluptatem quia voluptas sit aspernatur aut odit aut fugit, sed quia consequuntur magni dolores eos qui ratione voluptatem sequi nesciunt.
+Permasalahan tersebut juga muncul dalam lingkungan CI. \citet{elsner2022} menunjukkan bahwa pembangunan keseluruhan codebase dan eksekusi semua regression test pada setiap pull request dapat menghasilkan feedback time yang terlalu panjang. Pendekatan RTS mereka menggunakan informasi dependency dari build system untuk menentukan modul dan regression test yang terdampak perubahan. Evaluasi terhadap 397 pull request menunjukkan bahwa selective testing dapat secara substansial mengurangi jumlah test dan waktu pengujian dalam konteks sistem yang mereka teliti.
+
+Salah satu mekanisme yang dapat mendukung proses seleksi tersebut adalah Test Impact Analysis (TIA). \citet{peng2022} mengevaluasi TIA dari perspektif code dependency pada sebelas sistem open-source dalam konteks continuous testing. Mereka menemukan bahwa meskipun jumlah file yang berubah dalam commit relatif kecil, banyak test tetap dapat terdampak karena hubungan dependency antara source code dan test.
+
+Kebutuhan selective testing menjadi relevan pula pada automated end-to-end (E2E) testing. \citet{soto2022} menunjukkan bahwa E2E test memiliki waktu eksekusi dan kebutuhan sumber daya yang lebih tinggi dibandingkan unit test pada dataset yang mereka evaluasi. Penelitian tersebut juga menekankan bahwa karakteristik E2E testing berbeda dari unit testing sehingga hasil penelitian berbasis unit test tidak selalu dapat langsung digeneralisasi ke E2E testing. \citet{elsner2022e2e} selanjutnya menunjukkan bahwa RTS juga relevan untuk automated maupun manual E2E testing pada sistem berbasis microservice, meskipun pendekatan mereka menggunakan dynamic per-test execution traces.
+
+Playwright merupakan salah satu framework untuk automated E2E testing pada aplikasi web. \citet{bylina2024} membandingkan Playwright dengan Selenium WebDriver dari sisi arsitektur, fungsi, dan interaksi browser serta menunjukkan bahwa Playwright merupakan pilihan yang relevan untuk otomasi E2E web. Namun, studi tersebut tidak membahas mekanisme seleksi test berdasarkan perubahan source code.
+
+Berdasarkan penelitian terdahulu, TIA dan RTS telah banyak diteliti sebagai pendekatan untuk mengurangi biaya regression testing, dan dependency telah digunakan sebagai informasi untuk menentukan dampak perubahan. Penelitian mengenai RTS pada E2E testing juga telah dilakukan, tetapi konteks yang ditinjau masih banyak menggunakan unit/integration test, sistem berbasis Java, build-system dependency, atau dynamic execution traces. Evaluasi penggunaan static file-level dependency sebagai mekanisme TIA untuk mendukung seleksi automated browser-based E2E test menggunakan Playwright masih terbatas pada studi yang ditinjau.
+
+Oleh karena itu, penelitian ini akan mengevaluasi Test Impact Analysis berbasis dependency untuk seleksi automated end-to-end test menggunakan Playwright dalam Continuous Integration. TIA digunakan untuk mengidentifikasi modul yang terdampak oleh perubahan kode berdasarkan dependency. Karena automated E2E test menguji aplikasi melalui antarmuka dan tidak memiliki tautan statis ke source code, hasil analisis dependency tersebut diterjemahkan melalui pemetaan modul ke test yang disusun secara eksplisit. Gabungan kedua komponen tersebut digunakan sebagai dasar Regression Test Selection untuk menentukan automated E2E test yang akan dieksekusi. Pendekatan tersebut akan dibandingkan dengan full regression testing berdasarkan pengurangan jumlah test, waktu eksekusi, dan ketepatan seleksi (\emph{selection correctness}) dalam mempertahankan test yang relevan terhadap perubahan kode.
 
 \section{Rumusan Masalah}
 
-% TODO: Tulis rumusan masalah dalam bentuk pertanyaan penelitian.
-% Rumusan masalah harus spesifik, terukur, dan dapat dijawab.
+Automated end-to-end testing dapat memberikan verifikasi terhadap perilaku aplikasi secara menyeluruh, tetapi biaya eksekusinya relatif lebih tinggi dibandingkan unit testing. \citet{soto2022} menunjukkan adanya perbedaan yang signifikan antara karakteristik unit test dan E2E test terutama pada waktu eksekusi serta konsumsi sumber daya. Kondisi tersebut dapat menjadi persoalan ketika seluruh E2E test dijalankan secara berulang pada setiap perubahan kode dalam Continuous Integration.
 
-Berdasarkan latar belakang di atas, rumusan masalah dalam penelitian ini adalah:
+Regression Test Selection bertujuan mengurangi biaya regression testing dengan memilih test yang terdampak perubahan kode. Namun, sebelum pemilihan dilakukan, dampak perubahan perlu diketahui. \citet{peng2022} menunjukkan bahwa dependency antar source code dan test merupakan faktor penting dalam Test Impact Analysis, sedangkan \citet{elsner2022} menunjukkan bahwa informasi dependency dapat digunakan untuk mendukung selective regression testing dalam CI.
+
+Berdasarkan kondisi tersebut, masalah penelitian ini adalah bagaimana menerapkan dependency-based Test Impact Analysis untuk mengidentifikasi dampak perubahan source code dan menggunakan hasil analisis tersebut sebagai dasar seleksi automated E2E test Playwright, serta bagaimana karakteristik selective testing tersebut jika dibandingkan dengan full regression testing.
+
+Rumusan masalah penelitian dinyatakan dalam tiga pertanyaan:
 
 \begin{enumerate}
-  \item Bagaimana ...?
-  \item Bagaimana ...?
-  \item Bagaimana ...?
+  \item Sejauh mana seleksi automated end-to-end (E2E) test berdasarkan dependency-based Test Impact Analysis dapat mengurangi jumlah test yang dijalankan dibandingkan dengan full regression testing?
+  \item Sejauh mana pendekatan tersebut dapat mengurangi waktu eksekusi automated E2E testing dibandingkan dengan full regression testing?
+  \item Sejauh mana selected test suite memiliki ketepatan seleksi (\emph{selection correctness}), yaitu kemampuan mempertahankan test yang mendeteksi kegagalan pada full regression testing dalam controlled fault-inducing changes?
 \end{enumerate}
 
 \section{Batasan Masalah}
 
-% TODO: Tulis batasan masalah untuk memfokuskan penelitian.
-% Batasan dapat mencakup ruang lingkup, teknologi, atau aspek yang tidak diteliti.
-
-Agar penelitian ini tetap fokus dan terukur, batasan masalah yang ditetapkan adalah:
+Agar penelitian tetap fokus dan dapat diselesaikan dalam ruang lingkup tugas akhir, batasan penelitian ditetapkan sebagai berikut:
 
 \begin{enumerate}
-  \item Lorem ipsum dolor sit amet, consectetur adipiscing elit.
-  \item Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
-  \item Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris.
+  \item Penelitian menggunakan satu aplikasi web open-source berbasis React dan TypeScript sebagai subjek eksperimen.
+  \item Automated end-to-end testing dilakukan menggunakan Playwright.
+  \item Test Impact Analysis dilakukan berdasarkan static dependency antar file atau modul source code pada granularitas file.
+  \item Dampak perubahan ditentukan melalui changed files dan reverse dependency analysis secara transitif untuk memperoleh affected modules.
+  \item Pemetaan modul source code ke automated E2E test disusun secara manual dan dinyatakan sebagai artefak eksplisit yang menjadi bagian dari metode, bukan sebagai detail implementasi.
+  \item Seleksi test dilakukan dengan aturan prioritas yang menggabungkan pencocokan pola pemetaan secara langsung dan hasil analisis dependency, disertai mekanisme fallback konservatif.
+  \item Pemetaan divalidasi melalui pemeriksaan programatik, telusur bukti antarmuka, dan uji fungsional terbatas; pemetaan tidak divalidasi menggunakan data skenario evaluasi agar tidak terjadi sirkularitas.
+  \item Ketepatan seleksi diukur sebagai kemampuan selected test suite mempertahankan test yang mendeteksi kegagalan pada skenario fault-inducing. \emph{Precision} seleksi tidak diukur karena tidak tersedia \emph{ground truth} relevansi test E2E, sehingga dinyatakan sebagai keterbatasan penelitian.
+  \item Perubahan source code diidentifikasi menggunakan Git.
+  \item Strategi pembanding adalah full regression testing yang menjalankan keseluruhan automated E2E test suite.
+  \item Eksperimen dijalankan menggunakan browser dan konfigurasi eksekusi yang sama pada full regression testing dan selective testing.
+  \item Evaluasi difokuskan pada test reduction, execution-time reduction, dan selection correctness.
+  \item Perubahan source code diberikan melalui controlled change scenarios agar dampak perubahan dapat diamati secara terkontrol.
+  \item Penelitian tidak membahas pengembangan algoritma TIA baru, method-level call graph, dynamic execution tracing, test case prioritization, maupun machine-learning-based test selection.
 \end{enumerate}
 
 \section{Tujuan Penelitian}
 
-% TODO: Tulis tujuan penelitian yang ingin dicapai.
-% Tujuan harus sesuai dengan rumusan masalah.
+Penelitian ini bertujuan mengevaluasi Test Impact Analysis berbasis dependency sebagai mekanisme untuk mengidentifikasi dampak perubahan source code dan menggunakan hasil analisis tersebut, bersama pemetaan modul ke test, sebagai dasar seleksi automated end-to-end test menggunakan Playwright dalam Continuous Integration.
 
-Tujuan dari penelitian ini adalah:
-
-\begin{enumerate}
-  \item Lorem ipsum dolor sit amet, consectetur adipiscing elit.
-  \item Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
-  \item Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris.
-\end{enumerate}
+Secara khusus, penelitian bertujuan mengukur kemampuan pendekatan tersebut dalam mengurangi jumlah automated E2E test dan waktu eksekusi dibandingkan full regression testing, serta mengevaluasi ketepatan seleksi (\emph{selection correctness}) selected test suite dalam mempertahankan test yang mendeteksi kegagalan.
 
 \section{Manfaat Penelitian}
 
-% TODO: Tulis manfaat penelitian bagi akademik dan praktis.
-
-Penelitian ini diharapkan memberikan manfaat berikut:
+Penelitian ini diharapkan memberikan manfaat sebagai berikut:
 
 \begin{enumerate}
-  \item \textbf{Teoritis:} Lorem ipsum dolor sit amet, consectetur adipiscing elit.
-  \item \textbf{Praktis:} Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
+  \item \textbf{Teoritis.} Penelitian memberikan bukti empiris mengenai penerapan dependency-based Test Impact Analysis untuk mendukung Regression Test Selection pada automated browser-based E2E testing.
+  \item \textbf{Metodologis.} Penelitian menyediakan rancangan evaluasi yang mencakup change detection, static dependency analysis, impact propagation, skema dan prosedur pemetaan modul terhadap E2E test beserta validasinya, aturan seleksi test, serta controlled code changes.
+  \item \textbf{Praktis.} Penelitian diharapkan memberikan gambaran bagi pengembang maupun QA engineer mengenai kelayakan penggunaan dependency information untuk melakukan selective execution terhadap Playwright E2E test dalam pipeline Continuous Integration.
 \end{enumerate}
 
 \section{Sistematika Penulisan}
 
-% TODO: Sesuaikan sistematika penulisan dengan struktur penelitian Anda.
-
-Sistematika penulisan proposal tugas akhir ini adalah sebagai berikut:
+Sistematika penulisan proposal tugas akhir ini adalah sebagai berikut.
 
 \begin{itemize}
-  \item \textbf{Bab I:} Pendahuluan --- berisi latar belakang, rumusan masalah, batasan masalah, tujuan, manfaat, dan sistematika penulisan.
-  \item \textbf{Bab II:} Penelitian Terkait --- membahas state of the art dan hasil-hasil penelitian sebelumnya yang relevan.
-  \item \textbf{Bab III:} Metode dan Rancangan Penelitian --- menjelaskan metodologi, perancangan sistem, bagan alir, dan tahapan implementasi.
-  \item \textbf{Bab IV:} Jadwal Penelitian --- memuat Gantt Chart berbasis bulan untuk perencanaan waktu penelitian.
+  \item \textbf{Bab I:} Pendahuluan, berisi latar belakang, rumusan masalah, batasan masalah, tujuan penelitian, manfaat penelitian, dan sistematika penulisan.
+  \item \textbf{Bab II:} Penelitian Terkait, membahas regression testing, Regression Test Selection, Test Impact Analysis, dependency-based impact analysis, Continuous Integration, automated end-to-end testing, Playwright, evaluasi selective testing, penelitian terdahulu, serta kesenjangan penelitian.
+  \item \textbf{Bab III:} Metode dan Rancangan Penelitian, menjelaskan objek dan lingkungan penelitian, full regression baseline, deteksi perubahan source code, pembentukan dependency graph, reverse dependency analysis, pemetaan modul source code ke automated E2E test beserta kriteria kelengkapan dan validasinya, aturan seleksi test dan fallback, controlled change scenarios, prosedur eksperimen, metrik evaluasi, serta ancaman terhadap validitas.
+  \item \textbf{Bab IV:} Jadwal Penelitian, memuat rencana tahapan dan waktu pelaksanaan penelitian hingga penyusunan laporan akhir.
 \end{itemize}

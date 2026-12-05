@@ -1,0 +1,153 @@
+\documentclass[proposal,indonesia]{ugmskripsi}
+% Options:
+%   skripsi / proposal        (default: skripsi)
+%   satuspasi / duaspasi / satusetengahspasi (default: satusetengahspasi)
+%   indonesia / inggris       (default: indonesia)
+
+% Layout: margin atas 4 cm, kiri 4 cm, kanan 3 cm, bawah 3 cm
+\usepackage[a4paper,top=4cm,left=4cm,right=3cm,bottom=3cm,headheight=12pt,headsep=1.2cm,footskip=1.5cm]{geometry}
+
+%------------------------------------------------------------
+% Metadata Proposal
+%------------------------------------------------------------
+\titleind{Evaluasi Test Impact Analysis Berbasis Coverage dan Dependency untuk Seleksi Automated End-to-End Test Menggunakan Playwright dalam\\ Continuous Integration}
+\titleeng{Evaluation of Coverage- and Dependency-Based Test Impact Analysis for Automated End-to-End Test Selection Using Playwright in Continuous Integration}
+\fullname{Muhammad Ilham Rajo Sikumbang}
+\idnum{23/515971/PA/22042}
+\degree{Sarjana}
+\gelar{Sarjana Komputer}
+\yearsubmit{2026}
+\program{Ilmu Komputer}
+\dept{Ilmu Komputer dan Elektronika}
+\firstsupervisor{Drs. Medi, M.Kom.}
+\firstexaminer{}
+\secondexaminer{}
+
+%------------------------------------------------------------
+% Packages
+%------------------------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{ragged2e}
+\usepackage{indentfirst}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{colortbl}
+\definecolor{gantt1}{HTML}{4472C4}
+\definecolor{gantt2}{HTML}{ED7D31}
+\definecolor{gantt3}{HTML}{70AD47}
+\definecolor{gantt4}{HTML}{FFC000}
+\definecolor{gantt5}{HTML}{5B9BD5}
+\definecolor{gantt6}{HTML}{A5A5A5}
+\definecolor{gantt7}{HTML}{7030A0}
+\definecolor{gantt8}{HTML}{C0504D}
+\definecolor{gantt9}{HTML}{2E75B6}
+\definecolor{gantt10}{HTML}{00B0F0}
+\definecolor{gantt11}{HTML}{A0522D}
+
+% Nonaktifkan pemenggalan kata (hyphenation)
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\tolerance=2000
+\emergencystretch=3em
+\usepackage{hyperref}
+\hypersetup{hidelinks}
+\usepackage{url}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, calc, fit, backgrounds}
+
+% Code listing style
+\lstset{
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny,
+    keywordstyle=\color{blue},
+    commentstyle=\color{gray},
+    stringstyle=\color{orange},
+    showstringspaces=false,
+    tabsize=2
+}
+
+% Define YAML language for listings
+\lstdefinelanguage{yaml}{
+  keywords={true,false,null,y,n},
+  sensitive=false,
+  comment=[l]{\#},
+  morecomment=[s]{/*}{*/},
+  morestring=[b]',
+  morestring=[b]"
+}
+
+% Define Docker language for listings
+\lstdefinelanguage{docker}{
+  alsoletter={-},
+  keywords={FROM,RUN,CMD,LABEL,MAINTAINER,EXPOSE,ENV,ADD,COPY,ENTRYPOINT,VOLUME,USER,WORKDIR,ARG,ONBUILD,STOPSIGNAL,HEALTHCHECK,SHELL},
+  sensitive=false,
+  comment=[l]{\#},
+  morestring=[b]',
+  morestring=[b]"
+}
+
+%------------------------------------------------------------
+% Document Body
+%------------------------------------------------------------
+\begin{document}
+
+% Spasi 1,5 untuk isi; intisari dan abstract tetap single-space melalui kelas.
+\onehalfspacing
+\justifying
+% Paragraf bergaya normal: tab di awal paragraf dan jarak antarparagraf.
+\setlength{\parindent}{1.27cm}
+\setlength{\parskip}{0.3\baselineskip plus 2pt minus 1pt}
+
+% Preliminary Pages (Proposal: minimal)
+\cover
+\titlepageind
+\approvalpage
+
+{\setlength{\parskip}{0pt}\setlength{\parindent}{0pt}\tableofcontents}
+
+\abstractind
+
+Pelaksanaan automated end-to-end testing secara menyeluruh pada setiap perubahan kode dalam Continuous Integration dapat meningkatkan waktu eksekusi pengujian. Test Impact Analysis (TIA) dapat digunakan untuk mengidentifikasi bagian perangkat lunak yang terdampak perubahan, kemudian hasil analisis tersebut digunakan sebagai dasar Regression Test Selection untuk memilih subset test yang relevan. Penelitian ini mengevaluasi TIA berbasis coverage dan dependency untuk seleksi automated end-to-end test menggunakan Playwright dalam Continuous Integration. Evaluasi akan dilakukan dengan membandingkan tiga strategi, yaitu full regression testing (Full) sebagai pembanding, TIA dengan pemetaan manual (Manual), dan TIA dengan pemetaan coverage otomatis (Coverage). Manual dan Coverage memakai reverse dependency; Full tanpa seleksi. Perubahan source code akan diberikan melalui skenario terkontrol yang ditetapkan sebelum eksperimen. Karena automated E2E test tidak memiliki tautan statis ke source code, hubungan antara modul dan test akan dibangun melalui dua pendekatan pemetaan yang dibandingkan, yaitu pemetaan manual yang dideklarasikan dan dibekukan, serta peta coverage dari eksekusi revisi dasar. Pengukuran akan mencakup test reduction, execution-time reduction yang memperhitungkan waktu analisis, retensi deteksi kegagalan, serta rasio fallback. Distribusi file spec dan dekomposisi sumber pemetaan dilaporkan sebagai pendukung. Evaluasi akan menilai cakupan peta dan keterbatasannya. Penelitian ini diharapkan memberikan gambaran kelayakan dan batas penerapan TIA berbasis coverage dan dependency pada automated end-to-end testing menggunakan Playwright dalam lingkungan Continuous Integration, sekaligus menunjukkan peran pemetaan modul ke test dalam hasil seleksi.
+
+\vspace{0.5cm}
+\noindent\textbf{Kata Kunci:} Test Impact Analysis, code coverage, dependency analysis, regression test selection, end-to-end testing, Playwright, Continuous Integration.
+\endabstractind
+
+\abstracteng
+
+Executing the complete automated end-to-end test suite for every code change in a Continuous Integration environment can increase test execution time. Test Impact Analysis (TIA) can be used to identify parts of a software system affected by code changes, and the analysis results can subsequently serve as the basis for Regression Test Selection to select a relevant subset of tests. This study evaluates coverage- and dependency-based TIA for selecting automated end-to-end tests using Playwright in Continuous Integration. The evaluation compares three strategies: full regression testing (Full) as the comparison strategy, TIA with a manual mapping (Manual), and TIA with an automatically constructed coverage map (Coverage). Both Manual and Coverage use reverse dependency; Full performs no selection. Source code changes will be introduced through controlled scenarios defined before the experiment. Because automated end-to-end tests have no static link to the source code, the relationship between modules and tests will be established through two mapping approaches that are compared: a declared and frozen manual mapping, and a coverage map to be built from executions on the baseline revision. The evaluation will measure test reduction, execution-time reduction including analysis time, failure detection retention, and fallback ratio. The distribution of selected spec files and the decomposition of mapping sources will be reported as supporting measures. The evaluation will assess the coverage of the coverage map and identify its limitations, rather than its construction time. This study is expected to provide insight into the feasibility and limits of coverage- and dependency-based TIA for automated end-to-end testing using Playwright in a Continuous Integration environment, and to highlight the role of module-to-test mapping as an influence on selection outcomes.
+
+\vspace{0.5cm}
+\noindent\textbf{Keywords:} Test Impact Analysis, code coverage, dependency analysis, regression test selection, end-to-end testing, Playwright, Continuous Integration.
+\endabstracteng
+
+%------------------------------------------------------------
+% Chapters
+%------------------------------------------------------------
+\include{chapters/bab1-pendahuluan}
+\include{chapters/bab2-penelitian-terkait}
+\include{chapters/bab3-metodologi}
+\include{chapters/bab4-jadwal-penelitian}
+
+%------------------------------------------------------------
+% Bibliography
+%------------------------------------------------------------
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{\bibname}
+\bibliography{references}
+
+\end{document}

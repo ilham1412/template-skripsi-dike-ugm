@@ -1,0 +1,28 @@
+\documentclass[border=8pt]{standalone}
+\input{pre.tex}
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \path[use as bounding box] (0,0) rectangle (12,10);
+
+  \tikzset{mstep/.style={rectangle, rounded corners=4pt, align=center, text width=7.6cm,
+    minimum height=1.35cm, font=\small, inner sep=5pt}}
+
+  \node[mstep, fill=danger!7, draw=danger!55] (a) at (5.6,8.3)
+    {\textbf{Masalah utama}\\[2pt]Feedback time CI melambat};
+  \node[mstep, fill=gold!10, draw=gold!65] (b) at (5.6,6.3)
+    {\textbf{Tantangan teknis}\\[2pt]E2E black-box, tanpa tautan statis};
+  \node[mstep, fill=sky!12, draw=sky!55] (c) at (5.6,4.3)
+    {\textbf{Research gap}\\[2pt]Belum ada bukti pada E2E Playwright};
+
+  \foreach \i/\j in {a/b,b/c} { \draw[arrow, shorten >=1pt] (\i.south) -- (\j.north); }
+
+  \node[rectangle, rounded corners=4pt, draw=navy, fill=navy, text=white, align=center,
+    text width=8.2cm, minimum height=1.5cm, font=\small, inner sep=6pt] at (5.6,2.05)
+    {\textbf{Masalah penelitian}\\[2pt]Seberapa efektif TIA coverage--dependency
+     untuk seleksi E2E di CI?};
+
+  \draw[arrow, draw=navy, shorten >=1pt] (c.south) -- (5.6,2.8);
+\end{tikzpicture}
+\end{document}

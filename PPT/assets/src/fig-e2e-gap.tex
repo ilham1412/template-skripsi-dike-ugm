@@ -1,0 +1,19 @@
+\documentclass[border=8pt]{standalone}
+\input{pre-big.tex}
+\hyphenpenalty=10000
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \path[use as bounding box] (0,0) rectangle (12,10);
+
+  \node[big, text width=7.2cm, minimum height=1.7cm] (src) at (6.2,8.4) {\textbf{Source code}};
+  \node[big, text width=7.2cm, minimum height=1.7cm] (ui)  at (6.2,5.5) {\textbf{Antarmuka}};
+  \node[good, text width=7.2cm, minimum height=1.7cm] (e2e) at (6.2,2.6) {\textbf{File spec E2E}};
+
+  \draw[arrow] (src.east) to[bend left=25] node[right, font=\normalsize, text=navy] {impor} (ui.east);
+  \draw[arrow, draw=ok!80] (ui.east) to[bend left=25] node[right, font=\normalsize, text=ok] {interaksi} (e2e.east);
+
+  \draw[dashedarrow] (1.7,8.4) -- (1.7,2.6);
+  \node[font=\huge\bfseries, text=danger, fill=white, inner sep=2pt] at (1.7,5.5) {$\times$};
+  \node[font=\large\bfseries, text=danger, rotate=90] at (0.95,5.5) {tanpa tautan};
+\end{tikzpicture}
+\end{document}

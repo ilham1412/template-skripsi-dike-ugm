@@ -1,0 +1,14 @@
+\documentclass[border=8pt]{standalone}
+\input{pre.tex}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \path[use as bounding box] (0,0) rectangle (12,10);
+  \draw[navy!10, line width=16pt] (9.6,3.4) circle (3.4);
+  \draw[navy!20, line width=2pt] (9.6,3.4) circle (2.5);
+  \draw[gold!55, line width=3pt] (9.6,3.4) circle (1.6);
+  \node[font=\fontsize{150}{150}\selectfont\bfseries, text=navy!22] at (4.6,5.6) {01};
+  \node[font=\scriptsize\bfseries, text=gold!80!black] at (4.9,8.6) {BAGIAN SATU};
+  \draw[navy!35, line width=1pt] (2.0,1.9) -- (7.8,1.9);
+  \foreach \x in {2.0,2.7,3.4} { \fill[navy!45] (\x,1.5) circle (2pt); }
+\end{tikzpicture}
+\end{document}

@@ -2,42 +2,52 @@
 
 \section{Jadwal Penelitian}
 
-% TODO: Sesuaikan jadwal dengan tahapan penelitian Anda.
-% Gantt Chart berbasis bulan.
-
-Penelitian ini direncanakan berlangsung selama beberapa bulan dengan tahapan yang telah dijelaskan pada Bab III. Jadwal pelaksanaan disusun menggunakan Gantt Chart berbasis bulan sebagai berikut:
+Penelitian ini direncanakan berlangsung selama tiga bulan, yaitu November hingga Januari,
+dengan tahapan yang telah dijelaskan pada Bab III. Setiap bulan dibagi menjadi empat
+minggu, sehingga jadwal pelaksanaan disusun menggunakan Gantt Chart berbasis minggu.
+Kegiatan yang dilaksanakan pada suatu minggu ditandai dengan sel berwarna, sebagaimana
+disajikan pada Tabel~\ref{tab:jadwal}.
 
 \begin{table}[H]
 \centering
-\caption{Jadwal Penelitian (Gantt Chart)}
-\begin{tabular}{|l|c|c|c|c|c|c|c|c|}
+\caption{Jadwal penelitian dalam bentuk Gantt Chart berbasis minggu}
+\label{tab:jadwal}
+\small
+\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}X|*{12}{>{\centering\arraybackslash}p{0.42cm}|}}
 \hline
-\multirow{2}{*}{\textbf{Kegiatan}} & \multicolumn{8}{c|}{\textbf{Bulan}} \\
-\cline{2-9}
- & \textbf{1} & \textbf{2} & \textbf{3} & \textbf{4} & \textbf{5} & \textbf{6} & \textbf{7} & \textbf{8} \\
+\multirow{2}{*}{\textbf{Kegiatan}} & \multicolumn{4}{c|}{\textbf{November}} & \multicolumn{4}{c|}{\textbf{Desember}} & \multicolumn{4}{c|}{\textbf{Januari}} \\
+\cline{2-13}
+ & \textbf{1} & \textbf{2} & \textbf{3} & \textbf{4} & \textbf{1} & \textbf{2} & \textbf{3} & \textbf{4} & \textbf{1} & \textbf{2} & \textbf{3} & \textbf{4} \\
 \hline
-Studi Literatur & $\bullet$ & $\bullet$ & & & & & & \\
+Studi Literatur dan Penetapan Ruang Lingkup & \cellcolor{gantt1} & \cellcolor{gantt1} & \cellcolor{gantt1} & & & & & & & & & \\
 \hline
-Analisis Kebutuhan & & $\bullet$ & $\bullet$ & & & & & \\
+Penyiapan Objek dan Baseline E2E Testing & & \cellcolor{gantt2} & \cellcolor{gantt2} & \cellcolor{gantt2} & \cellcolor{gantt2} & & & & & & & \\
 \hline
-Perancangan Sistem & & & $\bullet$ & $\bullet$ & & & & \\
+Pembentukan Dependency Graph & & & & \cellcolor{gantt3} & \cellcolor{gantt3} & & & & & & & \\
 \hline
-Implementasi & & & & $\bullet$ & $\bullet$ & $\bullet$ & & \\
+Konstruksi dan Validasi Pemetaan Test & & & & & \cellcolor{gantt9} & \cellcolor{gantt9} & \cellcolor{gantt9} & & & & & \\
 \hline
-Pengujian & & & & & & $\bullet$ & $\bullet$ & \\
+Implementasi Mekanisme Test Impact Analysis & & & & & & \cellcolor{gantt4} & \cellcolor{gantt4} & \cellcolor{gantt4} & & & & \\
 \hline
-Evaluasi & & & & & & & $\bullet$ & $\bullet$ \\
+Perancangan dan Pelaksanaan Skenario Perubahan & & & & & & & \cellcolor{gantt5} & \cellcolor{gantt5} & \cellcolor{gantt5} & \cellcolor{gantt5} & & \\
 \hline
-Penulisan Laporan & $\bullet$ & $\bullet$ & $\bullet$ & $\bullet$ & $\bullet$ & $\bullet$ & $\bullet$ & $\bullet$ \\
+Pengukuran dan Analisis Metrik Evaluasi & & & & & & & & & \cellcolor{gantt6} & \cellcolor{gantt6} & \cellcolor{gantt6} & \\
 \hline
-\end{tabular}
+Evaluasi dan Penyusunan Kesimpulan & & & & & & & & & & \cellcolor{gantt7} & \cellcolor{gantt7} & \cellcolor{gantt7} \\
+\hline
+Penulisan Laporan Akhir & \cellcolor{gantt8} & \cellcolor{gantt8} & \cellcolor{gantt8} & \cellcolor{gantt8} & \cellcolor{gantt8} & \cellcolor{gantt8} & \cellcolor{gantt8} & \cellcolor{gantt8} & \cellcolor{gantt8} & \cellcolor{gantt8} & \cellcolor{gantt8} & \cellcolor{gantt8} \\
+\hline
+\end{tabularx}
 \end{table}
 
 Keterangan:
 \begin{itemize}
-    \item $\bullet$ = Kegiatan dilaksanakan pada bulan tersebut
-    \item Penelitian ini diperkirakan berlangsung selama 8 bulan
-    \item Penulisan laporan dilakukan secara paralel sepanjang penelitian
+    \item Sel berwarna menandakan kegiatan dilaksanakan pada minggu tersebut, dan setiap
+          kegiatan menggunakan warna yang berbeda.
+    \item Angka 1--4 pada setiap bulan menyatakan minggu ke-1 sampai minggu ke-4.
+    \item Penelitian diperkirakan berlangsung selama tiga bulan, yaitu November sampai
+          Januari.
+    \item Penulisan laporan dilakukan secara paralel sepanjang penelitian.
 \end{itemize}
-
-% TODO: Sesuaikan jumlah bulan dan kegiatan dengan rencana penelitian Anda.

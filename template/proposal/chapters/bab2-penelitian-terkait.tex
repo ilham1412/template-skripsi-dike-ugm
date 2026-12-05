@@ -1,34 +1,191 @@
 \chapter{PENELITIAN TERKAIT}
 
-\section{Topik Pertama}
+\section{Regression Testing}
 
-% TODO: Jelaskan teori atau konsep pertama yang relevan dengan penelitian Anda.
-% Gunakan referensi dari pustaka yang terpercaya.
+Regression testing merupakan aktivitas pengujian untuk memastikan bahwa perangkat lunak yang sebelumnya berfungsi tetap bekerja dengan benar setelah mengalami perubahan. \citet{engstrom2010} melakukan systematic review terhadap teknik Regression Test Selection dan mendefinisikan regression testing sebagai proses untuk memverifikasi bahwa perangkat lunak yang sebelumnya berfungsi tetap bekerja setelah perubahan dilakukan. Studi tersebut meninjau 27 paper yang melaporkan 36 studi empiris dan mengevaluasi 28 teknik Regression Test Selection. Hasil tinjauan menunjukkan bahwa tidak terdapat satu teknik RTS yang secara konsisten lebih unggul karena efektivitasnya dipengaruhi oleh berbagai karakteristik sistem, perubahan, serta desain evaluasi.
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat \citep{referensi1}.
+Biaya regression testing menjadi semakin penting ketika ukuran perangkat lunak dan jumlah test bertambah. \citet{shin2022} menjelaskan bahwa regression testing merupakan aktivitas penting tetapi mahal karena jumlah test dan waktu pengujian meningkat seiring perkembangan perangkat lunak. Mereka membandingkan empat teknik RTS berbasis Java, yaitu Ekstazi, HyRTS, OpenClover, dan STARTS, berdasarkan test-suite reduction, end-to-end time, safety, precision, dan fault detection ability.
 
-\subsection{Subtopik Pertama}
+Dalam penelitian ini, full regression testing digunakan sebagai baseline, yaitu seluruh automated end-to-end test dijalankan terhadap setiap perubahan yang dievaluasi. Hasil tersebut selanjutnya dibandingkan dengan selective testing berbasis hasil Test Impact Analysis.
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
+\subsection{Biaya Regression Testing dalam Continuous Testing}
 
-\subsection{Subtopik Kedua}
+Pada lingkungan continuous testing, automated test dapat dijalankan satu kali atau beberapa kali dalam sehari untuk menjaga kualitas integrated code. \citet{peng2022} menjelaskan bahwa praktik tersebut membantu menjaga kualitas perangkat lunak tetapi sekaligus meningkatkan test execution overhead. Dalam studi terhadap sebelas sistem open-source, mereka menemukan bahwa meskipun jumlah changed files dalam daily commits relatif kecil, sekitar 50\% atau lebih test tetap dapat terdampak.
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
+Permasalahan serupa ditemukan pada lingkungan Continuous Integration industri. \citet{elsner2022} menjelaskan bahwa membangun seluruh codebase dan menjalankan semua regression test untuk setiap pull request dapat menghasilkan feedback time yang terlalu panjang. Karena itu, mereka menerapkan Regression Test Selection untuk secara selektif membangun affected modules dan menjalankan affected regression tests.
 
-\section{Topik Kedua}
+\section{Terminologi Dasar}
 
-% TODO: Jelaskan teori atau konsep kedua yang relevan.
+Bagian ini mendefinisikan terminologi utama yang digunakan dalam penelitian agar konsep Test Impact Analysis, Regression Test Selection, Continuous Integration, dan automated end-to-end testing digunakan secara konsisten.
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat \citep{referensi2}.
+\subsection{Regression Test Selection}
 
-\section{Topik Ketiga}
+Regression Test Selection merupakan pendekatan untuk memilih subset test yang relevan terhadap perubahan pada perangkat lunak. \citet{engstrom2010} meninjau berbagai teknik RTS dan menunjukkan bahwa efektivitas teknik seleksi bergantung pada banyak faktor, sehingga tidak terdapat satu teknik yang selalu lebih baik pada semua kondisi.
 
-% TODO: Jelaskan teori atau konsep ketiga yang relevan.
+Dalam penelitian yang lebih baru, \citet{shin2022} menjelaskan RTS sebagai teknik yang bertujuan memilih dan menjalankan hanya test case yang terdampak oleh perubahan kode. Mereka menunjukkan bahwa teknik RTS berbeda dalam selection accuracy, pengurangan ukuran test suite, waktu seleksi dan eksekusi, safety, precision, serta fault detection ability.
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat \citep{referensi3}.
+Dalam penelitian ini, RTS digunakan untuk menentukan automated E2E test yang akan dijalankan setelah dampak perubahan kode telah dianalisis.
 
-\section{Tinjauan Keamanan / Aspek Lain}
+\subsection{Test Impact Analysis}
 
-% TODO: Sesuaikan dengan aspek spesifik penelitian Anda.
+Test Impact Analysis merupakan analisis yang digunakan untuk menentukan bagian perangkat lunak atau test yang berpotensi terdampak oleh perubahan. \citet{peng2022} mengevaluasi TIA dari perspektif code dependency pada sebelas sistem open-source selama satu tahun riwayat pengembangan. Mereka menemukan bahwa median jumlah changed files pada daily commits hanya berkisar antara 3 hingga 28 file, tetapi sekitar 50\% atau lebih test case tetap terdampak.
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
+Studi tersebut juga menemukan bahwa sebagian test memiliki dependency terhadap banyak source files dan terdapat dependency antar test. Sekitar 15\% test case memiliki dependency dengan lebih dari 20 source code files, sedangkan sekitar 18\% test case memiliki dependency dengan test lain. Temuan tersebut menunjukkan bahwa dampak perubahan tidak dapat selalu ditentukan hanya dari changed files secara langsung.
+
+Dalam penelitian ini, TIA digunakan untuk mengidentifikasi affected modules berdasarkan perubahan source code dan dependency antar modul. Hasil analisis tersebut diterjemahkan menjadi kandidat test melalui pemetaan modul ke test, lalu digunakan sebagai dasar Regression Test Selection.
+
+\subsection{Continuous Integration dan Continuous Testing}
+
+Continuous Integration merupakan praktik pengembangan perangkat lunak yang memungkinkan perubahan kode diintegrasikan dan diverifikasi secara berulang. Dalam konteks penelitian selective testing, frekuensi integrasi membuat feedback time menjadi aspek penting karena regression tests dapat dieksekusi pada setiap perubahan.
+
+\citet{elsner2022} menunjukkan bahwa pada codebase industri berukuran besar, menjalankan seluruh regression test untuk setiap pull request tidak praktis karena waktu feedback yang terlalu panjang. Pendekatan mereka menggunakan build-system information untuk secara selektif mengompilasi affected modules dan menjalankan affected regression tests.
+
+Sementara itu, \citet{peng2022} menggunakan istilah continuous testing untuk konteks ketika automated test dijalankan secara berulang guna memastikan kualitas integrated code. Studi tersebut menempatkan test execution overhead sebagai salah satu motivasi penggunaan Test Impact Analysis.
+
+Dalam penelitian ini, CI merupakan konteks penerapan selective testing, sedangkan fokus utama penelitian adalah proses identifikasi dampak dan seleksi automated E2E test.
+
+\subsection{End-to-End Testing}
+
+End-to-end testing menguji perilaku aplikasi melalui alur yang melibatkan beberapa bagian sistem secara terintegrasi. \citet{soto2022} menyusun dataset regression pada aplikasi web yang terdeteksi melalui E2E tests. Studi tersebut diterbitkan pada Software Quality Journal volume 30 tahun 2022 dan secara khusus membahas regression pada aplikasi web yang ditemukan menggunakan E2E testing.
+
+Studi tersebut penting karena menunjukkan bahwa E2E testing merupakan konteks empiris tersendiri dalam penelitian regression testing. Karakteristiknya berbeda dari unit testing, terutama karena E2E test melibatkan perilaku aplikasi secara lebih menyeluruh dan membutuhkan lingkungan eksekusi yang lebih kompleks.
+
+\subsection{Playwright}
+
+Playwright merupakan salah satu framework yang dapat digunakan untuk automated end-to-end testing pada aplikasi web. \citet{bylina2024} membandingkan Playwright dan Selenium WebDriver berdasarkan arsitektur, fungsionalitas, dan mekanisme interaksi browser. Studi tersebut menunjukkan bahwa Playwright merupakan salah satu pilihan yang relevan untuk otomatisasi E2E dan membahas karakteristik eksekusinya pada beberapa skenario.
+
+Dalam penelitian ini, Playwright digunakan sebagai framework untuk mengeksekusi automated E2E test. Penelitian tidak bertujuan membandingkan Playwright dengan framework testing lain.
+
+\section{Hubungan Test Impact Analysis dan Regression Test Selection}
+
+Test Impact Analysis dan Regression Test Selection memiliki hubungan erat tetapi tidak identik. TIA digunakan untuk menganalisis dampak perubahan, sedangkan RTS digunakan untuk menentukan test yang perlu dijalankan berdasarkan informasi mengenai dampak tersebut.
+
+\citet{peng2022} mempelajari bagaimana code dependency memengaruhi Test Impact Analysis dalam continuous testing. Di sisi lain, \citet{elsner2022} menggunakan dependency information untuk menentukan affected code modules dan regression tests dalam proses Regression Test Selection. Kedua penelitian tersebut menunjukkan bahwa informasi mengenai perubahan dan dependency dapat digunakan untuk mengurangi jumlah test yang perlu dieksekusi.
+
+Dengan demikian, TIA berfungsi sebagai mekanisme analisis dampak, sedangkan RTS merupakan proses pemilihan test berdasarkan hasil analisis tersebut.
+
+\section{Test Impact Analysis Berbasis Dependency}
+
+Dependency menggambarkan hubungan ketergantungan antar artefak perangkat lunak. Ketika sebuah modul bergantung pada modul lain, perubahan pada modul yang digunakan tersebut dapat berpotensi memengaruhi modul yang bergantung kepadanya. Hubungan tersebut dapat bersifat transitif sehingga sebuah perubahan dapat memberikan dampak terhadap modul lain yang tidak berubah secara langsung.
+
+\citet{peng2022} menunjukkan bahwa code dependency memainkan peran penting dalam efektivitas TIA. Test pada sistem yang mereka evaluasi sering menguji integrated behavior dan memiliki dependency terhadap banyak source code files. Oleh karena itu, sedikit changed files tidak selalu menghasilkan sedikit impacted tests.
+
+\citet{elsner2022} menunjukkan pendekatan berbeda dengan memanfaatkan build-system dependency untuk menentukan affected modules dan regression tests dalam lingkungan CI. Pada 397 pull request yang mencakup sekitar 2.700 commit, pendekatan mereka mampu mengecualikan hingga sekitar 75\% test secara rata-rata, menghemat sekitar 72\% testing time, dan mengurangi waktu pipeline CI hingga sekitar 63\% pada konteks studi yang mereka evaluasi.
+
+Dalam penelitian ini, dependency antar source file akan direpresentasikan sebagai graph. Perubahan source code menjadi titik awal analisis, sedangkan hubungan dependency digunakan untuk menentukan modul lain yang berpotensi terdampak.
+
+\subsection{Reverse Dependency Analysis}
+
+Apabila Modul A bergantung pada Modul B, maka perubahan pada Modul B dapat berpotensi memengaruhi Modul A. Untuk menentukan dampak perubahan, analisis dilakukan dengan mencari modul-modul yang bergantung pada changed module. A bergantung pada B, Apabila B mengalami perubahan, A termasuk salah satu modul yang perlu dipertimbangkan sebagai affected module.
+
+Dalam penelitian ini, penelusuran tersebut dioperasionalkan melalui reverse dependency traversal secara transitif hingga tidak ditemukan dependent module lain. Mekanisme ini merupakan rancangan implementasi penelitian, bukan metode yang secara spesifik diklaim digunakan oleh \citet{peng2022} atau \citet{elsner2022}.
+
+\section{Granularitas Dependency Analysis}
+
+Dependency analysis dapat dilakukan pada tingkat granularitas yang berbeda, misalnya package, file atau class, dan method. Granularitas analisis memengaruhi keseimbangan antara kompleksitas analisis dan tingkat ketepatan selective testing.
+
+\citet{zhang2024} mengembangkan pendekatan hybrid RTS bernama JcgEks yang menggabungkan file dependency dengan static method call graph. Studi tersebut menunjukkan bahwa pendekatan single-granularity memiliki keterbatasan dan bahwa kombinasi beberapa granularitas dapat meningkatkan precision. Dalam evaluasi pada 1.000 revisi dari 20 proyek open-source, JcgEks mengurangi end-to-end testing time sekitar 29\% dan jumlah selected test classes sekitar 30,9\% dibandingkan Ekstazi sambil mempertahankan safety dalam eksperimen mereka.
+
+Penelitian tersebut juga menunjukkan bahwa method-level static analysis membawa kompleksitas tambahan, terutama pada kasus external library callbacks yang dapat menyebabkan affected test terlewat apabila call graph tidak menangkap hubungan tersebut dengan benar.
+
+Penelitian ini memilih file/module-level dependency. Pemilihan tersebut tidak dimaksudkan untuk mengklaim bahwa granularitas file merupakan pendekatan terbaik, tetapi untuk mempertahankan metode yang sederhana, dapat direproduksi, dan sesuai dengan aplikasi React dan TypeScript yang menjadi subjek penelitian.
+
+\section{Pemetaan Test ke Source Code}
+
+Analisis dependency pada tingkat file menghubungkan modul source code dengan modul source code lain. Hubungan tersebut tidak otomatis menghubungkan source code dengan automated E2E test, karena E2E test bersifat \emph{black box}: test berinteraksi dengan aplikasi melalui antarmuka dan tidak mengimpor modul aplikasi secara langsung. Tautan antara test dan kode yang diuji karena itu harus dibangun secara eksplisit, yang dalam literatur dikenal sebagai \emph{test-to-code traceability} \citep{white2020}.
+
+\citet{white2020} menunjukkan bahwa pembentukan dan pemeliharaan tautan test-to-code secara manual membebani pengembang dan rentan terhadap kesalahan, sehingga berbagai pendekatan otomatis dikembangkan untuk membangun tautan tersebut. Temuan tersebut relevan bagi penelitian ini karena pemetaan manual yang tidak terdokumentasi berpotensi menimbulkan dua kesalahan sekaligus, yaitu test relevan tidak terpilih (\emph{false negative}) dan test tidak relevan ikut terpilih (\emph{false positive}). Kedua kesalahan tersebut memengaruhi \emph{safety} dan \emph{precision} seleksi \citep{rothermel1996}.
+
+Pada RTS level file, \citet{gligoric2015} membangun dependency antara test dan file secara dinamis melalui instrumentasi eksekusi. Pendekatan dinamis tersebut memerlukan eksekusi test untuk membentuk dependency, sehingga kurang sesuai apabila seleksi harus dilakukan sebelum test dijalankan. Pada konteks E2E, \citet{elsner2022e2e} menggunakan \emph{per-test execution traces}, yang juga bergantung pada eksekusi dan pencatatan jejak. Penelitian ini mengambil posisi berbeda dengan menggunakan dependency statis antar source code dan menempatkan pemetaan modul ke test sebagai artefak yang dideklarasikan, dibekukan, dan divalidasi sebelum eksperimen dijalankan.
+
+Dengan demikian, mekanisme seleksi pada penelitian ini bukan sekadar analisis dependency pada graph, melainkan komposisi dua komponen: dependency graph yang menentukan propagasi dampak perubahan, dan pemetaan modul ke test yang menjembatani hasil propagasi tersebut ke automated E2E test. Kedua komponen memiliki peran yang berbeda dan keduanya dinyatakan secara eksplisit dalam metode.
+
+\section{Regression Test Selection dalam Continuous Integration}
+
+Regression Test Selection pada lingkungan CI bertujuan mengurangi testing effort agar feedback terhadap perubahan dapat diberikan lebih cepat. \citet{elsner2022} mengembangkan build-system-aware multi-language RTS karena full compilation dan full regression testing pada setiap pull request tidak praktis pada codebase industri yang mereka evaluasi. Teknik mereka menentukan affected modules dan affected regression tests menggunakan informasi dependency dari build system.
+
+Evaluasi terhadap 397 pull request menunjukkan bahwa pendekatan tersebut dapat mengurangi jumlah test dan waktu pipeline secara substansial. Namun, codebase yang digunakan mencakup Java, C/C++, cross-language links, dan berbagai non-code artifacts. Karena itu, karakteristik selective testing pada automated browser E2E testing berbasis React dan TypeScript tidak dapat langsung diasumsikan sama.
+
+Dalam penelitian ini, selective testing akan dibandingkan dengan full regression testing menggunakan kondisi eksekusi yang sama agar perbedaan jumlah test dan execution time dapat dianalisis secara lebih adil.
+
+\section{Regression Test Selection pada End-to-End Testing}
+
+Regression Test Selection juga relevan pada pengujian end-to-end. \citet{elsner2022e2e} menunjukkan bahwa RTS pada E2E testing sistem berbasis microservice menghadapi tantangan tersendiri karena satu E2E test dapat melibatkan beberapa layanan atau komponen sekaligus, sehingga hubungan antara test dan bagian sistem yang diuji menjadi lebih kompleks daripada pengujian yang cakupannya lebih kecil.
+
+\citet{soto2022} menyediakan dataset regression pada aplikasi web yang dideteksi melalui E2E tests. Penelitian tersebut mendukung penggunaan E2E regression sebagai objek penelitian empiris dan menunjukkan bahwa web-based E2E testing memiliki karakteristik yang layak diteliti secara terpisah dari unit testing.
+
+Penelitian RTS pada E2E system sebelumnya banyak menggunakan konteks sistem terdistribusi atau microservice dan pendekatan runtime trace. Penelitian ini mengambil konteks yang berbeda dengan menggunakan static source dependency untuk membantu seleksi automated browser E2E test pada aplikasi web.
+
+\section{Evaluasi Regression Test Selection}
+
+Keberhasilan selective testing tidak dapat dinilai hanya dari banyaknya test yang berhasil dikurangi. Pendekatan yang memilih sangat sedikit test memang dapat memberikan penghematan waktu besar, tetapi menjadi tidak efektif apabila test yang seharusnya mendeteksi regression justru tidak dipilih.
+
+\citet{shin2022} mengevaluasi teknik RTS berdasarkan test-suite-size reduction, end-to-end time reduction, safety, precision, dan fault detection ability. Mereka melaporkan rata-rata end-to-end time reduction sebesar 40,49\% pada empat teknik yang dievaluasi. Namun, selected test suites memiliki rata-rata fault detection ability 8,75\% lebih rendah dibandingkan original test suite.
+
+\citet{zhang2024} juga menempatkan safety sebagai aspek penting dalam evaluasi RTS dan memperkenalkan mekanisme evaluasi safety untuk memastikan affected tests tidak terlewat.
+
+Berdasarkan penelitian terdahulu tersebut, evaluasi penelitian ini difokuskan pada tiga dimensi utama, yaitu test reduction, execution-time reduction, dan selection correctness. Test reduction mengukur banyaknya test yang tidak perlu dijalankan dibandingkan full regression testing. Execution-time reduction membandingkan waktu eksekusi selected suite dan full suite. Selection correctness digunakan untuk menilai apakah test yang relevan terhadap controlled changes tetap termasuk dalam selected test suite.
+
+Dua komponen yang biasanya digunakan untuk menilai ketepatan seleksi adalah \emph{safety} dan \emph{precision} \citep{rothermel1996}. Safety menyatakan bahwa seluruh test yang seharusnya terpilih tetap terpilih, sedangkan precision menyatakan seberapa banyak test yang dipilih benar-benar relevan. Pada penelitian ini, safety dioperasionalkan sebagai kemampuan selected test suite mempertahankan test yang mendeteksi kegagalan. Precision tidak diukur karena tidak tersedia \emph{ground truth} relevansi untuk automated E2E test: satu test E2E dapat menyentuh banyak modul sekaligus, sehingga penentuan test yang ``benar-benar relevan'' memerlukan instrumentasi cakupan atau jejak eksekusi yang berada di luar ruang lingkup penelitian \citep{white2020,elsner2022e2e}. Keterbatasan tersebut dinyatakan secara eksplisit, dan definisi operasional metrik dijelaskan pada Bab III.
+
+\section{Penelitian Empiris Terkait}
+
+\citet{engstrom2010} melakukan systematic review terhadap berbagai teknik Regression Test Selection dan menemukan bahwa tidak ada satu pendekatan yang selalu lebih unggul pada semua kondisi. Studi tersebut menjadi referensi foundational untuk memahami perkembangan dan variasi teknik RTS.
+
+\citet{peng2022} mengevaluasi TIA dari perspektif code dependency pada sebelas sistem open-source. Mereka menunjukkan bahwa sedikit changed files tetap dapat menyebabkan banyak impacted tests karena hubungan dependency. Studi tersebut menjadi dasar utama penggunaan dependency sebagai informasi dalam Test Impact Analysis pada penelitian ini.
+
+\citet{elsner2022} menerapkan build-system-aware RTS pada codebase industri multi-language. Studi tersebut menunjukkan bahwa dependency dapat digunakan untuk menentukan affected modules dan regression tests serta mengurangi testing effort dalam Continuous Integration.
+
+\citet{shin2022} membandingkan empat teknik Java-based RTS dan menunjukkan adanya trade-off antara test reduction, execution time, safety, precision, dan fault detection ability. Penelitian tersebut menjadi dasar utama pemilihan aspek evaluasi dalam penelitian ini.
+
+\citet{soto2022} menyediakan dataset regression pada web application yang dideteksi melalui E2E tests. Penelitian ini mendukung relevansi automated E2E testing sebagai konteks regression testing berbasis web.
+
+\citet{zhang2024} mengembangkan hybrid RTS yang menggabungkan file dan method dependences. Studi tersebut memperlihatkan pentingnya granularitas dependency serta kompleksitas tambahan yang muncul pada method-level analysis.
+
+\citet{bylina2024} membandingkan Selenium WebDriver dan Playwright sebagai tool automated E2E testing. Studi tersebut menjadi referensi akademik untuk penggunaan Playwright sebagai framework browser-based E2E testing dalam penelitian ini.
+
+Ringkasan penelitian terdahulu disajikan pada Tabel~\ref{tab:penelitian-terdahulu}.
+
+{\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{|>{\RaggedRight\arraybackslash}p{2.3cm}|>{\RaggedRight\arraybackslash}p{2.5cm}|>{\RaggedRight\arraybackslash}p{3.9cm}|>{\RaggedRight\arraybackslash}p{4.3cm}|}
+  \caption{Ringkasan penelitian terdahulu}
+  \label{tab:penelitian-terdahulu} \\
+  \hline
+  \textbf{Penelitian} & \textbf{Fokus} & \textbf{Konteks/Pendekatan} & \textbf{Relevansi terhadap penelitian} \\
+  \hline
+  \endfirsthead
+  \hline
+  \textbf{Penelitian} & \textbf{Fokus} & \textbf{Konteks/Pendekatan} & \textbf{Relevansi terhadap penelitian} \\
+  \hline
+  \endhead
+    Engstr{\"o}m et al. & Systematic review RTS & 27 paper, 36 studi empiris & Landasan foundational RTS \\
+    \hline
+    Peng et al. (2022) & Test Impact Analysis & Code dependency, 11 OSS systems & Dasar utama dependency-based TIA \\
+    \hline
+    Elsner et al. (2022) & RTS dalam CI & Build-system-aware, multi-language & Dasar selective testing berbasis dependency dalam CI \\
+    \hline
+    Shin et al. (2022) & Perbandingan RTS & Empat Java RTS techniques & Dasar metrik reduction, time, safety, precision, fault detection \\
+    \hline
+    Soto-S{\'a}nchez et al. (2022) & Regression pada E2E web & Dataset regression E2E & Dasar konteks web E2E regression \\
+    \hline
+    Zhang et al. (2024) & Hybrid RTS & File + method dependences & Dasar granularitas dependency \\
+    \hline
+    Gligoric et al. (2015) & RTS level file & Dynamic file dependencies (Ekstazi) & Dasar dependency test--file dan trade-off granularitas file \\
+    \hline
+    White et al. (2020) & Test-to-code traceability & Tautan test--kode otomatis & Dasar perlunya pemetaan eksplisit dan risikonya \\
+    \hline
+    Bylina \& Anto{\'n}czak (2024) & E2E automation & Selenium vs Playwright & Dasar penggunaan Playwright \\
+    \hline
+\end{longtable}
+}
+
+\section{Kesenjangan Penelitian}
+
+Berdasarkan penelitian terdahulu, dependency telah digunakan sebagai informasi untuk mendukung Test Impact Analysis dan Regression Test Selection. \citet{peng2022} menunjukkan bahwa code dependency berpengaruh terhadap jumlah impacted tests, sedangkan \citet{elsner2022} menunjukkan bahwa dependency-based RTS dapat mengurangi testing effort dalam lingkungan Continuous Integration. \citet{shin2022} serta \citet{zhang2024} menunjukkan bahwa pengurangan test harus tetap mempertimbangkan safety, fault detection, serta granularitas analisis.
+
+Pada sisi lain, E2E testing telah digunakan untuk mendeteksi regression pada aplikasi web, dan selective testing juga telah dikaji pada konteks E2E. Namun, studi TIA/RTS yang ditinjau banyak dilakukan pada Java, build-system-level dependency, atau sistem terdistribusi dengan dynamic execution traces. Sementara itu, literatur Playwright yang ditinjau berfokus pada tool E2E automation dan tidak mengevaluasi selective test execution berdasarkan perubahan source code.
+
+Dengan demikian, penelitian ini tidak mengklaim bahwa TIA atau RTS belum pernah diterapkan pada E2E testing. Kesenjangan yang menjadi fokus adalah masih terbatasnya evaluasi static file-level dependency-based Test Impact Analysis sebagai dasar Regression Test Selection pada automated browser-based E2E testing menggunakan Playwright dalam Continuous Integration pada literatur yang ditinjau. Kesenjangan tersebut disertai persoalan praktis yang belum banyak dibahas pada literatur yang ditinjau, yaitu bagaimana hasil analisis dependency diterjemahkan menjadi automated E2E test melalui pemetaan modul ke test yang dideklarasikan dan divalidasi secara eksplisit \citep{white2020}.
+
+Dengan batasan tersebut, kontribusi penelitian bukan berupa algoritma TIA atau RTS baru, melainkan evaluasi empiris penerapan dependency-based TIA sebagai dasar selective automated E2E testing. Pendekatan tersebut dibandingkan dengan full regression testing berdasarkan test reduction, execution-time reduction, dan selection correctness, sebagaimana didefinisikan pada Bab III.

@@ -1,0 +1,84 @@
+\chapter{PENDAHULUAN}
+
+\section{Latar Belakang}
+
+Continuous Integration (CI) mendorong integrasi perubahan kode secara berkala disertai proses verifikasi otomatis untuk memberikan umpan balik terhadap kondisi perangkat lunak. Kajian sistematis \citep{soares2022} menunjukkan bahwa CI memiliki berbagai pengaruh terhadap proses pengembangan perangkat lunak dan bahwa aktivitas pengujian serta otomatisasi merupakan bagian penting dalam praktik tersebut. Semakin sering perubahan diintegrasikan, semakin sering pula proses pengujian dapat dijalankan.
+
+Salah satu aktivitas penting dalam proses tersebut adalah regression testing, yaitu pengujian yang dilakukan untuk memastikan bahwa perubahan terbaru perangkat lunak tidak merusak perubahan sebelumnya yang berjalan. Seiring evolusi perangkat lunak, beban regression testing dapat meningkat karena semakin banyak test yang perlu dieksekusi kembali. \citet{engstrom2010} menjelaskan bahwa Regression Test Selection (RTS) merupakan salah satu pendekatan dalam regression testing yang menentukan test case yang perlu dieksekusi kembali untuk memverifikasi perilaku perangkat lunak setelah mengalami perubahan. Mereka juga menunjukkan bahwa teknik RTS memiliki karakteristik dan trade-off yang berbeda bergantung pada konteks sistem dan perubahan yang diuji.
+
+Permasalahan tersebut juga muncul dalam lingkungan CI. \citet{elsner2022} menunjukkan bahwa pembangunan keseluruhan codebase dan eksekusi semua regression test pada setiap pull request dapat menghasilkan feedback time yang terlalu panjang. Pendekatan RTS mereka menggunakan informasi dependency dari build system untuk menentukan modul dan regression test yang terdampak perubahan. Evaluasi terhadap 397 pull request menunjukkan bahwa selective testing dapat secara substansial mengurangi jumlah test dan waktu pengujian dalam konteks sistem yang mereka teliti.
+
+Salah satu mekanisme yang dapat mendukung proses seleksi tersebut adalah Test Impact Analysis (TIA). \citet{peng2022} mengevaluasi TIA dari perspektif code dependency pada sebelas sistem open-source dalam konteks continuous testing. Mereka menemukan bahwa meskipun jumlah file yang berubah dalam commit relatif kecil, banyak test tetap dapat terdampak karena hubungan dependency antara source code dan test.
+
+Kebutuhan selective testing menjadi relevan pula pada automated end-to-end (E2E) testing. \citet{soto2022} menunjukkan bahwa E2E testing memiliki karakteristik eksekusi dan kebutuhan sumber daya yang berbeda dari unit testing pada dataset yang mereka evaluasi. Penelitian tersebut juga menekankan bahwa karakteristik E2E testing berbeda dari unit testing sehingga hasil penelitian berbasis unit test tidak selalu dapat langsung digeneralisasi ke E2E testing. \citet{elsner2022e2e} selanjutnya menunjukkan bahwa RTS juga relevan untuk automated maupun manual E2E testing pada sistem berbasis microservice, meskipun pendekatan mereka menggunakan dynamic per-test execution traces.
+
+Playwright merupakan salah satu framework untuk automated E2E testing pada aplikasi web. \citet{bylina2024} membandingkan Playwright dengan Selenium WebDriver dari sisi arsitektur, fungsi, dan interaksi browser serta menunjukkan bahwa Playwright merupakan pilihan yang relevan untuk otomasi E2E web. Namun, studi tersebut tidak membahas mekanisme seleksi test berdasarkan perubahan source code.
+
+Berdasarkan penelitian terdahulu, TIA dan RTS telah banyak diteliti sebagai pendekatan untuk mengurangi beban regression testing, dan dependency telah digunakan sebagai informasi untuk menentukan dampak perubahan. Penelitian mengenai RTS pada E2E testing juga telah dilakukan, tetapi konteks yang ditinjau masih banyak menggunakan unit/integration test, sistem berbasis Java, build-system dependency, atau dynamic execution traces. Studi RTS terbaru masih berfokus pada konteks unit/integration dan sistem Java \citep{chen2021,wang2023}, atau pada RTS poliglot tingkat build system \citep{maurina2025}. Evaluasi terkontrol pada automated E2E testing menggunakan Playwright untuk aplikasi Next.js/React yang membandingkan pemetaan otomatis berbasis coverage, informasi dependency, dan pemetaan manual masih terbatas pada literatur yang ditinjau.
+
+Pemetaan modul ke test merupakan komponen yang memengaruhi hasil seleksi karena automated E2E test menguji aplikasi melalui antarmuka dan tidak memiliki tautan statis ke source code. \citet{white2020} menunjukkan bahwa pembentukan dan pemeliharaan tautan test-to-code secara manual membebani pengembang dan rentan terhadap kesalahan. Kondisi tersebut menjadi motivasi untuk tidak hanya mengandalkan pemetaan manual, tetapi juga membangun peta hubungan antara file source code dan file spec secara otomatis dari data eksekusi, lalu membandingkan kedua pendekatan tersebut pada mekanisme seleksi yang sama.
+
+Oleh karena itu, penelitian ini akan mengevaluasi Test Impact Analysis berbasis coverage dan dependency untuk seleksi automated end-to-end test menggunakan Playwright dalam Continuous Integration. Evaluasi akan dilakukan dengan membandingkan tiga strategi, yaitu full regression testing (Full) sebagai pembanding, TIA dengan pemetaan manual (Manual), dan TIA dengan peta coverage otomatis (Coverage). Kedua strategi Manual dan Coverage menggunakan reverse dependency untuk file yang tidak tercakup peta; yang membedakan adalah sumber peta langsungnya. Karena automated E2E test tidak memiliki tautan statis ke source code, hasil analisis dependency akan diterjemahkan melalui pemetaan modul ke test, baik yang disusun manual maupun yang dibangun dari data coverage. Ketiga strategi akan dibandingkan berdasarkan pengurangan jumlah test, waktu eksekusi total yang memperhitungkan waktu analisis, retensi deteksi kegagalan, dan rasio fallback pada skenario perubahan terkontrol.
+
+\section{Rumusan Masalah}
+
+Automated end-to-end testing dapat memberikan verifikasi terhadap perilaku aplikasi secara menyeluruh, tetapi beban eksekusinya relatif lebih tinggi dibandingkan unit testing. \citet{soto2022} menunjukkan adanya perbedaan karakteristik antara unit test dan E2E test, terutama pada waktu eksekusi serta konsumsi sumber daya. Kondisi tersebut dapat menjadi persoalan ketika seluruh E2E test dijalankan secara berulang pada setiap perubahan kode dalam Continuous Integration.
+
+Regression Test Selection bertujuan mengurangi beban regression testing dengan memilih test yang terdampak perubahan kode. Namun, sebelum pemilihan dilakukan, dampak perubahan perlu diketahui. \citet{peng2022} menunjukkan bahwa dependency antar source code dan test merupakan faktor penting dalam Test Impact Analysis, sedangkan \citet{elsner2022} menunjukkan bahwa informasi dependency dapat digunakan untuk mendukung selective regression testing dalam CI.
+
+Berdasarkan kondisi tersebut, masalah penelitian ini adalah bagaimana menerapkan Test Impact Analysis berbasis coverage dan dependency untuk mengidentifikasi dampak perubahan source code dan menggunakan hasil analisis tersebut sebagai dasar seleksi automated E2E test Playwright, serta bagaimana karakteristik selective testing tersebut jika dibandingkan dengan full regression testing dan dengan pemetaan manual.
+
+Rumusan masalah penelitian dinyatakan dalam tiga pertanyaan berikut, dengan label RQ1--RQ3:
+
+\begin{enumerate}
+  \item \textbf{RQ1.} Sejauh mana Coverage dan Manual mengurangi jumlah test dan waktu eksekusi total (waktu analisis + waktu eksekusi \emph{selected suite}) dibandingkan dengan Full?
+  \item \textbf{RQ2.} Sejauh mana \emph{selected test suite} Coverage dan Manual mempertahankan test yang mendeteksi kegagalan pada skenario \emph{fault-inducing} dibandingkan dengan Full?
+  \item \textbf{RQ3.} Bagaimana perbedaan jumlah dan komposisi file spec yang dipilih Manual dan Coverage, dan berapa besar tambahan file spec yang berasal dari reverse dependency di luar yang sudah dipilih langsung oleh peta coverage?
+\end{enumerate}
+
+\section{Batasan Masalah}
+
+Agar penelitian tetap fokus dan dapat diselesaikan dalam ruang lingkup tugas akhir, batasan penelitian ditetapkan sebagai berikut:
+
+\begin{enumerate}
+  \item Penelitian menggunakan satu aplikasi web open-source berbasis React dan TypeScript, yaitu Invoify, sebagai subjek eksperimen.
+  \item Automated end-to-end testing dilakukan menggunakan Playwright dengan browser Chromium dan satu viewport desktop 1440$\times$900.
+  \item Pengukuran utama dilakukan pada production build lokal yang terkontrol; Continuous Integration digunakan untuk memvalidasi kelayakan penerapan, bukan sebagai dasar utama pengambilan kesimpulan.
+  \item Peta coverage dibangun pada granularitas file dan terbatas pada kode sisi klien (JavaScript/TypeScript yang dieksekusi browser). Kode server, berkas non-JavaScript, dan infrastruktur E2E berada di luar cakupan coverage dan dilaporkan secara terpisah, bukan dinilai sebagai kegagalan metode.
+  \item Ambang coverage, aturan seleksi, dan mekanisme fallback dibekukan sebelum skenario evaluasi dijalankan.
+  \item Skenario perubahan ditetapkan sebelum eksperimen. Pemilihan file dilakukan secara acak berstrata dan \emph{seed} yang digunakan dicatat agar dapat direproduksi.
+  \item Pemetaan manual disusun dan dibekukan sebelum peta coverage dibangun, serta tidak menggunakan data coverage sebagai bahan penyusunan.
+  \item \emph{Precision} seleksi tidak diukur secara penuh karena tidak tersedia \emph{ground truth} relevansi test E2E.
+  \item Retensi deteksi kegagalan dihitung hanya pada skenario \emph{fault-inducing} (K3) yang benar-benar terdeteksi oleh full regression testing. Fault yang tidak memiliki detector dilaporkan terpisah.
+  \item Perubahan source code diidentifikasi menggunakan Git.
+  \item Penelitian tidak membahas pengembangan algoritma TIA baru, coverage pada level fungsi atau baris, coverage kode server, test case prioritization, maupun \emph{machine learning}-based test selection.
+  \item Hasil penelitian berlaku untuk objek, lingkungan, dan konfigurasi eksekusi yang diuji, sehingga generalisasi ke aplikasi atau framework lain dinyatakan sebagai keterbatasan.
+  \item Suite E2E yang digunakan dirancang dan ditulis oleh peneliti karena Invoify hanya menyediakan \emph{smoke test} minimal; suite tersebut menjadi bagian dari objek penelitian.
+\end{enumerate}
+
+\section{Tujuan Penelitian}
+
+Penelitian ini bertujuan mengevaluasi Test Impact Analysis berbasis coverage dan dependency sebagai mekanisme untuk mengidentifikasi dampak perubahan source code dan menggunakan hasil analisis tersebut, bersama pemetaan modul ke test, sebagai dasar seleksi automated end-to-end test menggunakan Playwright dalam Continuous Integration.
+
+Secara khusus, penelitian bertujuan (1) mengukur pengurangan jumlah test dan waktu eksekusi total (waktu analisis + waktu eksekusi \emph{selected suite}) yang dihasilkan Coverage dan Manual dibandingkan dengan Full; (2) mengevaluasi retensi deteksi kegagalan \emph{selected test suite} pada skenario \emph{fault-inducing}; serta (3) membandingkan jumlah dan komposisi file spec yang dipilih Manual dan Coverage, serta mengukur tambahan file spec yang berasal dari reverse dependency di luar yang sudah dipilih langsung oleh peta coverage.
+
+\section{Manfaat Penelitian}
+
+Penelitian ini diharapkan memberikan manfaat sebagai berikut:
+
+\begin{enumerate}
+  \item \textbf{Teoritis.} Penelitian memberikan bukti empiris mengenai penerapan Test Impact Analysis berbasis coverage dan dependency untuk mendukung Regression Test Selection pada automated browser-based E2E testing.
+  \item \textbf{Metodologis.} Penelitian menyediakan rancangan evaluasi yang mencakup pembentukan peta coverage, pembekuan artefak sebelum eksperimen, perbandingan pemetaan otomatis dan manual, aturan seleksi test, skenario perubahan terkontrol, serta metrik evaluasi yang dapat direproduksi.
+  \item \textbf{Praktis.} Penelitian diharapkan memberikan gambaran bagi pengembang maupun QA engineer mengenai cakupan peta, rasio fallback, dan keterbatasan penerapan TIA berbasis coverage pada automated E2E testing dalam pipeline Continuous Integration.
+\end{enumerate}
+
+\section{Sistematika Penulisan}
+
+Sistematika penulisan proposal tugas akhir ini adalah sebagai berikut.
+
+\begin{itemize}
+  \item \textbf{Bab I:} Pendahuluan, berisi latar belakang, rumusan masalah, batasan masalah, tujuan penelitian, manfaat penelitian, dan sistematika penulisan.
+  \item \textbf{Bab II:} Penelitian Terkait, membahas regression testing, Regression Test Selection, Test Impact Analysis, analisis dampak berbasis dependency dan coverage, Continuous Integration, automated end-to-end testing, Playwright, evaluasi selective testing, penelitian terdahulu, serta kesenjangan penelitian.
+  \item \textbf{Bab III:} Metode dan Rancangan Penelitian, menjelaskan objek dan lingkungan penelitian, suite E2E dasar dan revisi dasar, pembentukan peta coverage, dependency graph dan reverse dependency, strategi pemetaan manual, aturan seleksi dan fallback, skenario perubahan terkontrol, protokol dan metrik evaluasi, validasi pada Continuous Integration, serta analisis data dan ancaman terhadap validitas.
+  \item \textbf{Bab IV:} Jadwal Penelitian, memuat rencana tahapan dan waktu pelaksanaan penelitian hingga penyusunan laporan akhir.
+\end{itemize}

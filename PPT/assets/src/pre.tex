@@ -1,0 +1,28 @@
+% Preamble bersama untuk semua gambar presentasi
+\usepackage[T1]{fontenc}
+\usepackage{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{amssymb}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc,fit,backgrounds,decorations.pathreplacing}
+
+\definecolor{navy}{HTML}{123B6D}
+\definecolor{mid}{HTML}{1E5AA8}
+\definecolor{sky}{HTML}{4A90D9}
+\definecolor{pale}{HTML}{E8EEF7}
+\definecolor{gold}{HTML}{C9A227}
+\definecolor{danger}{HTML}{C0392B}
+\definecolor{ok}{HTML}{2E7D4F}
+\definecolor{gray}{HTML}{6B7280}
+
+\tikzset{
+  box/.style={rectangle, rounded corners=3pt, draw=navy!55, fill=pale, align=center,
+    minimum height=1.05cm, font=\small, inner sep=3pt},
+  dark/.style={box, draw=navy, fill=navy, text=white, font=\small\bfseries},
+  good/.style={box, draw=ok!70, fill=ok!10},
+  hot/.style={box, draw=danger!65, fill=danger!7},
+  arrow/.style={-{Stealth[length=2.4mm]}, thick, draw=navy!70},
+  dashedarrow/.style={-{Stealth[length=2.4mm]}, thick, dashed, draw=danger!75},
+  caption/.style={font=\footnotesize\itshape, text=gray, align=center, text width=10.6cm},
+  tag/.style={font=\scriptsize, text=gray, align=center}
+}

@@ -1,0 +1,19 @@
+\documentclass[border=8pt]{standalone}
+\input{pre-big.tex}
+\hyphenpenalty=10000
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \path[use as bounding box] (0,0) rectangle (12,10);
+
+  \node[dark, text width=6.6cm] (a) at (5.0,8.8) {File berubah};
+  \node[big, text width=6.6cm, below=0.8cm of a] (b) {Cek peta};
+  \node[big, text width=6.6cm, below=0.8cm of b] (c) {Spec terkait};
+  \node[good, text width=6.6cm, below=0.8cm of c] (d) {Selected suite};
+
+  \foreach \i/\j in {a/b,b/c,c/d} { \draw[arrow] (\i) -- (\j); }
+
+  \node[hot, text width=2.9cm, font=\large] at (10.2,4.9) {Fallback\\full suite};
+  \draw[arrow, draw=danger!75] (b.east) -- (10.2,7.0) -- (10.2,5.75);
+  \node[font=\normalsize, text=danger, anchor=west] at (8.55,7.25) {kosong};
+\end{tikzpicture}
+\end{document}

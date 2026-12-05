@@ -38,7 +38,11 @@ skripsi:
 		pdflatex -interaction=nonstopmode main.tex
 
 clean:
-	find template -name "*.aux" -o -name "*.log" -o -name "*.out" -o -name "*.toc" -o -name "*.lof" -o -name "*.lot" -o -name "*.fls" -o -name "*.fdb_latexmk" -o -name "*.synctex.gz" -o -name "*.bbl" -o -name "*.blg" -o -name "*.glo" | xargs rm -f 2>/dev/null || true
+ifeq ($(OS),Windows_NT)
+	@powershell -NoProfile -Command "Get-ChildItem -Path template -Recurse -File -Include *.aux,*.log,*.out,*.toc,*.lof,*.lot,*.fls,*.fdb_latexmk,*.synctex.gz,*.bbl,*.blg,*.glo,*.idx,*.ind,*.ilg,*.ist,*.loa | Remove-Item -Force -ErrorAction SilentlyContinue"
+else
+	find template -type f \( -name "*.aux" -o -name "*.log" -o -name "*.out" -o -name "*.toc" -o -name "*.lof" -o -name "*.lot" -o -name "*.fls" -o -name "*.fdb_latexmk" -o -name "*.synctex.gz" -o -name "*.bbl" -o -name "*.blg" -o -name "*.glo" -o -name "*.idx" -o -name "*.ind" -o -name "*.ilg" -o -name "*.ist" -o -name "*.loa" \) -delete
+endif
 
 # Docker compilation
 DOCKER_IMAGE := ugm-thesis-latex

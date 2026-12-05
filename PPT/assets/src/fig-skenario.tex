@@ -1,0 +1,29 @@
+\documentclass[border=8pt]{standalone}
+\input{pre-big.tex}
+\hyphenpenalty=10000
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \path[use as bounding box] (0,0) rectangle (12,10);
+
+  \def\ycurve(#1){2.70+3.90*exp(-((#1-6.1)*(#1-6.1))/(2*1.40*1.40))}
+
+  \fill[sky!22] plot[domain=2.2:5.16, samples=60] ({\x},{\ycurve(\x)}) -- (5.16,2.7) -- (2.2,2.7) -- cycle;
+  \fill[gold!28] plot[domain=7.04:10.0, samples=60] ({\x},{\ycurve(\x)}) -- (10.0,2.7) -- (7.04,2.7) -- cycle;
+
+  \draw[very thick, gray!70, -{Stealth[length=4mm]}] (1.5,2.7) -- (11.3,2.7);
+  \draw[very thick, gray!70, -{Stealth[length=4mm]}] (1.5,2.7) -- (1.5,8.2);
+  \draw[very thick, navy!75] plot[domain=2.2:10.0, samples=120] ({\x},{\ycurve(\x)});
+
+  \foreach \px/\lab in {5.16/{P25},7.04/{P75}} {
+    \draw[dashed, very thick, navy!55] (\px,2.7) -- (\px,6.2);
+    \node[font=\Large\bfseries, text=navy] at (\px,6.6) {\lab};
+  }
+
+  \node[font=\huge\bfseries, text=sky!55!black] at (3.1,5.6) {K1};
+  \node[font=\large, text=sky!55!black] at (3.1,4.85) {sempit};
+  \node[font=\huge\bfseries, text=gold!70!black] at (9.2,4.9) {K2};
+  \node[font=\large, text=gold!70!black] at (9.2,4.15) {luas};
+
+  \node[font=\large, text=gray] at (6.4,1.6) {jumlah dependent transitif};
+\end{tikzpicture}
+\end{document}

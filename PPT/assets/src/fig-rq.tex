@@ -1,0 +1,13 @@
+\documentclass[border=8pt]{standalone}
+\input{pre-big.tex}
+\hyphenpenalty=10000
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \path[use as bounding box] (0,0) rectangle (12,10);
+
+  \foreach \y/\ttl in {7.9/{RQ1 \ \ $\cdot$\ \ Efisiensi},5.5/{RQ2 \ \ $\cdot$\ \ Keamanan},3.1/{RQ3 \ \ $\cdot$\ \ Perbedaan peta}} {
+    \node[rectangle, rounded corners=6pt, draw=navy!35, fill=pale!80, minimum width=9.8cm,
+      minimum height=1.9cm, font=\huge\bfseries, text=navy] at (6,\y) {\ttl};
+  }
+\end{tikzpicture}
+\end{document}

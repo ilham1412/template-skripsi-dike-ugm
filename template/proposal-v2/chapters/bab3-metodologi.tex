@@ -1,0 +1,757 @@
+\chapter{METODE DAN RANCANGAN PENELITIAN}
+
+Bab ini menjelaskan metode dan rancangan penelitian yang digunakan untuk mengevaluasi
+Test Impact Analysis (TIA) berbasis coverage dan dependency pada automated end-to-end (E2E)
+testing menggunakan Playwright dalam lingkungan Continuous Integration (CI). Penjelasan
+disusun mulai dari gambaran umum penelitian, objek dan lingkungan penelitian, variabel
+penelitian, suite E2E dasar dan revisi dasar, pembentukan peta coverage, dependency graph dan
+reverse dependency, strategi pemetaan manual, aturan seleksi dan fallback, skenario perubahan
+terkontrol, protokol pengukuran dan metrik evaluasi, validasi pada CI, hingga analisis data
+dan ancaman terhadap validitas.
+
+\section{Deskripsi Umum Penelitian}
+
+Penelitian ini merupakan penelitian eksperimental dengan pendekatan evaluasi empiris terkontrol. Penelitian membandingkan tiga strategi eksekusi pengujian, yaitu \emph{full regression testing} (Full) sebagai pembanding, TIA dengan pemetaan manual (Manual), dan TIA dengan peta coverage otomatis (Coverage). Ketiga strategi dijalankan pada revisi kode dan lingkungan eksekusi yang sama agar perbandingan bersifat adil. Kedua strategi Manual dan Coverage memakai reverse dependency untuk file yang tidak tercakup peta; label Coverage menunjukkan varian yang menggunakan peta coverage, bukan bahwa hanya Coverage yang menggabungkan dua sumber. Dengan demikian, perbedaan Manual dan Coverage adalah sumber peta langsungnya.
+
+Secara umum, alur penelitian dimulai dari penyiapan objek dan suite E2E dasar
+yang berada pada kondisi lulus seluruhnya. Pemetaan Manual disusun
+dan dibekukan terlebih dahulu. Setelah itu, fixture coverage disiapkan, peta coverage
+dibangun, divalidasi, dan dibekukan. Ambang coverage, aturan seleksi, mekanisme fallback, dan
+skenario perubahan kemudian ditetapkan sebelum eksperimen. Untuk setiap skenario, strategi Full,
+Manual, dan Coverage dijalankan pada revisi yang sama, lalu metrik dihitung, dianalisis, dan divalidasi
+kelayakannya pada CI. Bagan alir metodologi penelitian ditunjukkan pada
+Gambar~\ref{fig:bagan-alir}.
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[
+    node distance=4.5mm,
+    stage/.style={rectangle, rounded corners, draw=black!70, fill=blue!5,
+      text width=9.2cm, align=center, minimum height=8mm, font=\small},
+    artifact/.style={rectangle, dashed, draw=orange!80, fill=orange!10,
+      text width=3.0cm, align=center, minimum height=8mm, font=\scriptsize},
+    arrow/.style={-{Stealth[length=2.5mm]}, thick, draw=black!70}
+  ]
+    \node[stage] (n1) {Studi literatur dan penetapan ruang lingkup};
+    \node[stage, below=of n1] (n2) {Revisi dasar hijau dan penyiapan objek penelitian (Invoify)};
+    \node[stage, below=of n2] (n3) {Penyusunan dan pembekuan peta Manual};
+    \node[stage, below=of n3] (n4) {Penyiapan fixture dan pembangunan peta coverage};
+    \node[stage, below=of n4] (n5) {Pembekuan peta, ambang, aturan, dan skenario};
+    \node[stage, below=of n5] (n6) {Eksekusi Full, Manual, dan Coverage pada setiap skenario};
+    \node[stage, below=of n6] (n7) {Perhitungan metrik evaluasi};
+    \node[stage, below=of n7] (n8) {Analisis data dan evaluasi};
+    \node[stage, below=of n8] (n9) {Validasi CI dan penarikan kesimpulan};
+    \node[artifact, right=6mm of n3] (a1) {\texttt{tia-mapping.json}\\(dibekukan)};
+    \node[artifact, right=6mm of n4] (a2) {\texttt{coverage-map.json}\\dan \texttt{dep-graph.json}};
+    \node[artifact, right=6mm of n5] (a3) {Skenario dan ambang\\(dibekukan)};
+    \foreach \a/\b in {n1/n2,n2/n3,n3/n4,n4/n5,n5/n6,n6/n7,n7/n8,n8/n9} {
+      \draw[arrow] (\a) -- (\b);
+    }
+    \draw[arrow, dashed] (n3) -- (a1);
+    \draw[arrow, dashed] (n4) -- (a2);
+    \draw[arrow, dashed] (n5) -- (a3);
+  \end{tikzpicture}
+  \caption{Bagan alir metodologi penelitian}
+  \label{fig:bagan-alir}
+\end{figure}
+
+Gambar~\ref{fig:bagan-alir} memperlihatkan urutan penelitian secara keseluruhan. Tahapan
+dimulai dari studi literatur dan penetapan ruang lingkup, dilanjutkan penyiapan objek
+penelitian (Invoify), suite E2E dasar, dan pembekuan peta Manual. Setelah itu,
+peta coverage dibangun dan dibekukan, skenario ditetapkan, dan ketiga strategi dijalankan.
+Hasil eksekusi digunakan untuk menghitung metrik, yang selanjutnya dianalisis dan diuji
+kelayakannya pada CI.
+
+Mekanisme seleksi dalam penelitian ini tersusun atas dua komponen yang saling melengkapi.
+Komponen pertama adalah dependency graph yang menentukan propagasi dampak perubahan dari file
+yang berubah ke modul lain melalui reverse dependency analysis. Komponen kedua adalah peta
+modul ke file spec yang menjembatani modul hasil propagasi ke file spec yang relevan. Pada
+strategi Manual, peta disusun manual dari bukti antarmuka. Pada strategi Coverage, peta dibangun otomatis
+dari data coverage eksekusi pada revisi dasar. Dependency graph tidak dapat memilih test secara mandiri
+karena hanya menghubungkan source code dengan source code, sedangkan automated E2E test menguji
+aplikasi melalui antarmuka dan tidak memiliki tautan statis ke modul aplikasi. Oleh karena
+itu, peta modul ke test diperlakukan sebagai komponen metode yang dideklarasikan, dibekukan
+sebelum eksperimen, dan divalidasi, bukan sebagai detail implementasi. Arsitektur mekanisme
+seleksi ditunjukkan pada Gambar~\ref{fig:arsitektur-tia}.
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[
+    node distance=5mm,
+    stage/.style={rectangle, rounded corners, draw=black!70, fill=blue!5,
+      text width=4.4cm, align=center, minimum height=8mm, font=\small},
+    dec/.style={diamond, aspect=2.2, draw=black!70, fill=yellow!15,
+      align=center, font=\footnotesize, inner sep=1pt},
+    good/.style={rectangle, rounded corners, draw=black!70, fill=green!10,
+      text width=4.2cm, align=center, minimum height=8mm, font=\small},
+    bad/.style={rectangle, rounded corners, draw=black!70, fill=red!10,
+      text width=4.2cm, align=center, minimum height=8mm, font=\small},
+    arrow/.style={-{Stealth[length=2.5mm]}, thick, draw=black!70}
+  ]
+    \node[stage] (n1) {Perubahan source code};
+    \node[stage, below=of n1] (n2) {\texttt{git diff} (changed files)};
+    \node[dec, below=of n2] (d1) {File ada\\di peta?};
+    \node[good, below left=10mm and -2mm of d1] (yes) {File spec terkait\\dari peta};
+    \node[stage, below right=10mm and -2mm of d1, text width=4.8cm] (no) {Reverse dependency\\$\rightarrow$ affected modules\\$\rightarrow$ cari pada peta\\$\rightarrow$ file spec terkait};
+    \node[stage, below=42mm of d1] (n3) {Gabungkan dan deduplikasi\\file spec};
+    \node[dec, below=of n3] (d2) {Seleksi kosong?};
+    \node[bad, below left=10mm and -2mm of d2] (fb) {Fallback\\full suite};
+    \node[good, below right=10mm and -2mm of d2] (sel) {Selected\\test suite};
+    \node[stage, below=26mm of d2] (n4) {Eksekusi Playwright};
+    \draw[arrow] (n1) -- (n2);
+    \draw[arrow] (n2) -- (d1);
+    \draw[arrow] (d1) -- node[left, font=\scriptsize] {ya} (yes);
+    \draw[arrow] (d1) -- node[right, font=\scriptsize] {tidak} (no);
+    \draw[arrow] (yes) |- (n3);
+    \draw[arrow] (no) |- (n3);
+    \draw[arrow] (n3) -- (d2);
+    \draw[arrow] (d2) -- node[left, font=\scriptsize] {ya} (fb);
+    \draw[arrow] (d2) -- node[right, font=\scriptsize] {tidak} (sel);
+    \draw[arrow] (fb) |- (n4);
+    \draw[arrow] (sel) |- (n4);
+  \end{tikzpicture}
+  \caption{Arsitektur mekanisme Test Impact Analysis dengan peta coverage dan dependency}
+  \label{fig:arsitektur-tia}
+\end{figure}
+
+\section{Objek dan Lingkungan Penelitian}
+
+\subsection{Objek Penelitian}
+
+Objek penelitian ini adalah \emph{Invoify}, yaitu sebuah aplikasi web open-source untuk
+pembuatan faktur (invoice) yang dibangun menggunakan Next.js, React, TypeScript,
+Tailwind CSS, dan shadcn/ui \citep{invoify}. Invoify dipilih karena beberapa alasan. Pertama,
+Invoify merupakan aplikasi web modern berbasis React dan TypeScript sehingga representatif
+untuk konteks pengembangan web saat ini. Kedua, Invoify memiliki struktur file dan modul yang
+cukup jelas sehingga dependency statis antar file dapat dianalisis. Ketiga, Invoify dapat diuji menggunakan Playwright; karena aplikasi ini hanya menyediakan \emph{smoke test} minimal, suite E2E pada penelitian ini dirancang dan ditulis oleh peneliti. Keempat, aplikasi ini bersifat open-source sehingga eksperimen dapat direproduksi.
+
+Pada penelitian ini, yang diuji adalah kode aplikasi Invoify beserta suite E2E yang dirancang oleh peneliti. Penelitian tidak bertujuan mengembangkan algoritma TIA atau RTS baru, melainkan
+mengevaluasi penerapan TIA berbasis coverage dan dependency pada konteks automated
+browser-based E2E testing.
+
+\subsection{Lingkungan Perangkat Keras}
+
+Eksperimen dijalankan pada satu perangkat keras yang sama untuk seluruh skenario agar kondisi
+pengukuran konsisten. Spesifikasi perangkat keras yang digunakan adalah laptop Acer Nitro 5
+(AN515-58) dengan memori 16 GB dan penyimpanan SSD 512 GB.
+
+\subsection{Lingkungan Perangkat Lunak}
+
+Eksperimen lokal dijalankan pada sistem operasi Windows dengan antarmuka baris perintah PowerShell. Pengukuran utama dilakukan pada production build, yaitu proses \texttt{next build} yang dilanjutkan dengan \texttt{next start}. Source map browser diaktifkan melalui konfigurasi build pada build perekaman (\texttt{COVERAGE\_SOURCEMAP=1}); build pengukuran menggunakan konfigurasi tanpa source map; kedua build berasal dari commit yang sama. Pengukuran waktu dijalankan tanpa instrumentasi coverage. Validasi teknis perekaman source map direncanakan sebelum eksperimen. Validasi kelayakan dilakukan pada runner Ubuntu di CI dengan PowerShell (\texttt{pwsh}). CI diperlakukan sebagai konteks target dan validasi kelayakan; dasar utama pengambilan kesimpulan tetap pengukuran lokal.
+
+Perangkat lunak utama meliputi Node.js sebagai runtime, Playwright sebagai framework automated
+E2E testing \citep{playwright}, dependency-cruiser sebagai alat analisis dependency statis
+\citep{depcruiser}, Monocart Coverage Reports sebagai alat pengolahan coverage
+\citep{monocart}, serta Git sebagai alat pengelola versi \citep{git}. Spesifikasi lingkungan
+perangkat lunak secara lengkap disajikan pada Tabel~\ref{tab:lingkungan}.
+
+\begin{table}[H]
+  \centering
+  \caption{Spesifikasi lingkungan penelitian}
+  \label{tab:lingkungan}
+  \small
+  \begin{tabularx}{\textwidth}{|l|X|}
+    \hline
+    \textbf{Komponen} & \textbf{Spesifikasi} \\
+    \hline
+    Perangkat keras & Acer Nitro 5 (AN515-58), Intel Core i5-12500H, RAM 16 GB, SSD 512 GB \\
+    \hline
+    Sistem operasi & Windows 11 Home (lokal); Ubuntu (CI) \\
+    \hline
+    Shell & PowerShell (lokal); \texttt{pwsh} (CI) \\
+    \hline
+    Runtime & Node.js 24.11.1 (lokal); Node.js 20 (CI); versi disamakan sebelum eksperimen \\
+    \hline
+    Aplikasi objek & Invoify (Next.js 15.3.8, React 18.2.0, TypeScript 5.2.2, Tailwind CSS 3.3.5) \\
+    \hline
+    Framework E2E & Playwright 1.62.1, Chromium 151.0.7922.34 \\
+    \hline
+    Analisis dependency & dependency-cruiser 18.5.0 \\
+    \hline
+    Pengolahan coverage & monocart-coverage-reports 3.2.1 \\
+    \hline
+    Mode pengukuran & Production build (\texttt{next build} dan \texttt{next start}) \\
+    \hline
+    Pengelola versi & Git \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+Revisi kode dasar, berkas peta, dan artefak eksperimen dicatat pada repositori agar hasil
+dapat direproduksi. Rincian tag atau hash revisi tidak ditulis pada badan proposal, tetapi
+disimpan sebagai catatan reproduksibilitas pada repositori.
+
+\section{Variabel Penelitian}
+
+Variabel penelitian dibedakan menjadi variabel independen, variabel dependen, dan variabel
+terkontrol. Variabel independen adalah strategi eksekusi pengujian, yaitu Full, Manual, dan Coverage.
+Variabel dependen adalah besaran yang diukur untuk menilai efektivitas strategi, yaitu jumlah test yang dieksekusi, waktu eksekusi total yang mencakup waktu analisis dan eksekusi, retensi deteksi kegagalan, \emph{detection per fault}, dan rasio fallback. Distribusi jumlah file spec terpilih dan dekomposisi sumber pemetaan Coverage dilaporkan sebagai besaran pendukung. Variabel terkontrol adalah
+aspek yang dijaga tetap agar perbandingan valid, misalnya perangkat keras, versi perangkat
+lunak, browser, mode build, jumlah worker, viewport, dan jumlah retry
+\citep{vegas2015,sjoberg2022}.
+
+Definisi masing-masing variabel beserta keterangannya disajikan pada
+Tabel~\ref{tab:variabel}. Variabel dependen dipilih dengan mengacu pada penelitian terdahulu
+yang mengevaluasi RTS menggunakan dimensi pengurangan test, waktu eksekusi, dan kemampuan
+deteksi fault \citep{rothermel1998,frankl2003,shi2019}.
+
+\begin{table}[H]
+  \centering
+  \caption{Definisi variabel penelitian}
+  \label{tab:variabel}
+  \small
+  \begin{tabularx}{\textwidth}{|l|p{3.4cm}|X|}
+    \hline
+    \textbf{Jenis} & \textbf{Variabel} & \textbf{Keterangan} \\
+    \hline
+    Independen & Strategi eksekusi & Full (full regression testing), Manual (TIA dengan pemetaan manual), dan Coverage (TIA dengan peta coverage) \\
+    \hline
+    Dependen & Jumlah test & Banyaknya automated E2E test yang dijalankan pada setiap strategi \\
+    \hline
+    Dependen & Waktu eksekusi total & Waktu analisis ditambah waktu eksekusi selected suite; build dan startup server dilaporkan terpisah \\
+    \hline
+    Dependen & Retensi deteksi kegagalan & Proporsi test gagal pada Full (khusus K3) yang tetap termasuk dalam selected suite \\
+    \hline
+    Dependen & Detection per fault & Proporsi fault K3 yang tertangkap, yaitu memiliki paling sedikit satu test gagal pada Full di dalam selected suite \\
+    \hline
+    Dependen & Rasio fallback & Proporsi skenario yang memerlukan E2E dan memicu fallback ke full suite \\
+    \hline
+    Terkontrol & Lingkungan eksekusi & Perangkat keras, sistem operasi, versi perangkat lunak, browser, mode build, jumlah worker, dan viewport \\
+    \hline
+    Terkontrol & Revisi kode & Revisi dasar yang sama untuk ketiga strategi pada setiap skenario \\
+    \hline
+    Terkontrol & Urutan eksekusi & Urutan Full, Manual, Coverage dirotasi antar skenario untuk mengurangi efek urutan dan cache \\
+    \hline
+    Terkontrol & Retry & Retry dinonaktifkan (0) pada seluruh pengukuran \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+\section{Suite E2E Dasar dan Revisi Dasar}
+
+Suite E2E pada penelitian ini dirancang dan ditulis oleh peneliti karena Invoify hanya menyediakan
+\emph{smoke test} minimal. Suite ini terdiri atas 15 file spesifikasi (\emph{spec}) dengan total 95
+test case. Setiap file spec menguji satu area fungsional aplikasi, mulai dari langkah-langkah wizard
+pembuatan invoice, area lintas langkah seperti pratinjau, PDF, penyimpanan, ekspor-impor, email, dan
+bahasa, hingga beranda, SEO, serta alur penuh pembuatan invoice. Suite ditulis secara \emph{black-box}
+melalui antarmuka, tidak mengacu pada struktur source code, dan dibekukan sebelum peta Manual disusun serta
+sebelum peta coverage dibangun. Suite berada pada kondisi lulus seluruhnya agar
+setiap kegagalan yang muncul pada tahap eksperimen dapat dikaitkan dengan perubahan yang diterapkan.
+Istilah \emph{revisi dasar} digunakan untuk revisi kode hijau, \emph{suite E2E dasar} untuk suite 15
+spec/95 test, dan Full untuk strategi pembanding.
+
+Suite E2E tersebut menggunakan pola \emph{Page Object Model} (POM) sehingga logika interaksi halaman
+terpisah dari logika pengujian. Page object berada pada direktori \texttt{e2e/pages}, sedangkan data uji
+dan utilitas pendukung berada pada direktori \texttt{e2e/data} dan \texttt{e2e/support}. Page object
+didaftarkan sebagai \emph{fixture} pada berkas \texttt{e2e/support/test.ts}, sehingga setiap file spec
+menggunakan page object yang relevan melalui \emph{fixture} tersebut. Penyusunan suite tidak menggunakan
+data coverage atau peta Manual.
+
+Pada konfigurasi Playwright yang digunakan, pengujian dijalankan pada satu proyek, yaitu \emph{desktop}
+dengan viewport 1440$\times$900, satu \emph{worker}, dan tanpa pengulangan eksekusi pada lingkungan lokal.
+Dengan demikian, jumlah test case pada suite E2E dasar menyatakan jumlah eksekusi test pada satu kali
+menjalankan full regression testing, sehingga $N_{full} = 95$. Pengukuran waktu dilakukan pada production
+build, bukan pada dev mode. Nilai waktu suite E2E dasar diukur pada eksperimen dan tidak dilaporkan pada proposal.
+
+\section{Pembentukan Peta Coverage}
+\label{sec:peta-coverage}
+
+Peta coverage menghubungkan setiap file source code aplikasi dengan himpunan file spec yang
+mengeksekusinya. Peta ini menjadi sumber pemetaan pada strategi Coverage. Berbeda dari dependency
+graph yang menghubungkan source code dengan source code, peta coverage menghubungkan source
+code dengan file spec melalui data eksekusi. Peta akan dibangun sekali pada revisi dasar, divalidasi, lalu dibekukan sebelum skenario evaluasi dijalankan. Peta akan mencakup file aplikasi yang tereksekusi oleh suite E2E dasar; jumlah final dilaporkan pada hasil.
+
+\subsection{Prosedur Perekaman}
+
+Perekaman coverage dilakukan melalui fixture Playwright yang diaktifkan secara opt-in dengan
+variabel lingkungan \texttt{COVERAGE=1}. Ketika variabel tersebut tidak aktif, instrumentasi
+coverage tidak dijalankan sehingga pengukuran waktu tidak terkena overhead perekaman. Untuk
+setiap test, coverage JavaScript dimulai sebelum navigasi dan interaksi, lalu dihentikan setelah
+test selesai. Opsi \texttt{resetOnNavigation} diatur ke \texttt{false} agar coverage tidak direset
+pada setiap navigasi. Meskipun demikian, opsi tersebut tidak menjamin coverage bertahan
+melewati navigasi dokumen penuh; keterbatasan ini dicatat dan ditangani melalui rancangan
+fixture yang disiapkan pada penelitian.
+
+Setiap test menghasilkan satu berkas coverage mentah. Berkas tersebut diproses menggunakan
+Monocart Coverage Reports dengan memanfaatkan source map dari production build. Source map
+diperlukan karena kode yang dieksekusi browser diminifikasi. Pemrosesan menyaring path
+aplikasi, membuang modul \texttt{node\_modules}, aset publik, berkas non-JavaScript, dan kode
+server yang tidak termasuk cakupan. Hasil akhir disimpan sebagai \texttt{coverage-map.json} dengan format peta dari path file spec ke daftar path file source. Pada tahap seleksi, peta tersebut diinversi menjadi file source $\rightarrow$ file spec.
+
+\subsection{Pemrosesan dan Ambang Coverage}
+
+Agregasi dilakukan pada level file, bukan level fungsi atau baris. Sebuah file dianggap
+tercover oleh sebuah file spec apabila paling sedikit satu fungsi non-top-level pada file
+tersebut tereksekusi. Ambang ini dibekukan sebelum skenario evaluasi dan tidak diubah setelah
+hasil seleksi diketahui. Pembekuan ambang penting karena perubahan ambang dapat mengubah
+lebar peta dan, pada akhirnya, hasil seleksi. Ambang satu fungsi non-top-level dipilih secara konservatif; konsekuensinya, peta berpotensi lebar. Sensitivitas ambang akan diperiksa sebelum eksperimen utama dan dilaporkan sebagai bagian dari hasil.
+
+Peta coverage akan direkam dua kali pada build yang sama untuk memeriksa determinisme perekaman. Kemiripan antara kedua peta diukur menggunakan Jaccard atas himpunan pasangan (file source, file spec) dan dilaporkan hanya sebagai statistik deskriptif. Nilai Jaccard tidak digunakan sebagai ukuran kebenaran peta, karena dua peta dapat sangat mirip tetapi sama-sama salah. Pemeriksaan ini hanya menunjukkan apakah proses perekaman konsisten, bukan apakah peta merepresentasikan hubungan test-to-code yang benar. Nilai Jaccard dan karakteristik sebaran peta dilaporkan sebagai bagian dari hasil.
+
+\subsection{Keluaran dan Pemeriksaan Peta}
+
+Pembentukan peta coverage akan menghasilkan berkas \texttt{coverage-map.json} yang memetakan path file spec ke daftar path file source; untuk seleksi, peta diinversi menjadi file source $\rightarrow$ file spec. Peta tersebut akan diperiksa konsistensinya melalui pemeriksaan programatik, yaitu keberadaan setiap file source code dan file spec yang dirujuk, serta kesesuaian format berkas. Peta yang terlalu lebar atau tidak stabil akan dilaporkan sebagai karakteristik pendekatan, bukan disembunyikan. Jika peta tidak dapat dibangun atau tidak layak digunakan, penelitian akan melaporkan kegagalan tersebut sebagai temuan dan menggunakan peta manual sebagai pembanding utama; RQ3 dijawab secara terbatas.
+
+Peta yang digunakan pada evaluasi akan dibekukan sebelum skenario dijalankan. Pembekuan
+mencakup isi peta, ambang coverage, aturan seleksi, dan mekanisme fallback. Dengan demikian,
+perubahan pada artefak tersebut setelah pembekuan dapat dicatat dan tidak memengaruhi hasil
+seleksi secara diam-diam.
+
+\section{Dependency Graph dan Reverse Dependency}
+
+Dependency graph merepresentasikan hubungan ketergantungan antar file atau modul pada source
+code aplikasi. Dependency graph dimodelkan sebagai graf berarah $G = (V, E)$, dengan $V$
+menyatakan himpunan modul (file source code) dan $E$ menyatakan himpunan sisi berarah. Sisi
+dari modul $u$ menuju modul $v$ menyatakan bahwa modul $u$ bergantung pada modul $v$, misalnya
+karena modul $u$ mengimpor modul $v$ \citep{peng2022}.
+
+Pada penelitian ini, dependency graph dibentuk secara statis menggunakan dependency-cruiser.
+dependency-cruiser menganalisis pernyataan \emph{import} dan \emph{export} pada source code
+TypeScript dan menghasilkan dependency graph dalam format JSON, yaitu
+\texttt{dep-graph.json} \citep{depcruiser}. Setiap modul pada \texttt{dep-graph.json} memiliki
+daftar dependency yang diresolusi ke file nyata, sehingga dapat digunakan untuk
+menelusuri hubungan antar file. Graph memuat modul aplikasi serta modul \emph{third-party} dan
+aset; analisis dampak difokuskan pada modul source code aplikasi. Modul \emph{third-party} dan
+aset tidak menjadi sasaran perubahan terkontrol.
+
+Dependency graph dibentuk pada revisi dasar dan disegarkan setiap kali skenario perubahan
+dijalankan. Penyegaran ini penting karena perubahan terkontrol dapat menambah atau menghapus
+\emph{import}, sehingga graph yang tidak diperbarui berpotensi menghasilkan affected modules
+yang tidak sesuai dengan revisi yang sedang diuji.
+
+Reverse dependency analysis digunakan untuk menentukan modul mana yang berpotensi terdampak
+ketika sebuah modul mengalami perubahan. Apabila modul $u$ bergantung pada modul $v$, maka
+perubahan pada modul $v$ berpotensi memengaruhi modul $u$. Dengan demikian, analisis dilakukan
+dengan menelusuri modul-modul yang bergantung pada file yang berubah (\emph{dependent
+modules}), bukan modul yang menjadi dependency dari file tersebut. Penelusuran dilakukan
+secara transitif hingga tidak ada lagi modul yang bergantung yang belum ditelusuri. Hasil
+akhir adalah himpunan affected modules yang mencakup dampak langsung dan dampak transitif
+\citep{peng2022,elsner2022}. Ilustrasi dependency graph dan penelusuran reverse dependency
+ditunjukkan pada Gambar~\ref{fig:reverse-dep}.
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[
+    node distance=9mm and 12mm,
+    mod/.style={rectangle, rounded corners, draw=black!70, align=center,
+      font=\footnotesize, minimum height=9mm, text width=3.6cm},
+    changed/.style={mod, fill=red!20, draw=red!70, thick},
+    direct/.style={mod, fill=orange!25, draw=orange!80},
+    indirect/.style={mod, fill=yellow!30, draw=yellow!80},
+    dep/.style={-{Stealth[length=2.5mm]}, thick, draw=black!70}
+  ]
+    \node[changed] (b) {invoiceTheme.ts\\\textbf{(file berubah)}};
+    \node[direct, above=of b] (a) {TemplateGallery.tsx\\\textbf{(dependent langsung)}};
+    \node[indirect, above=of a] (c) {index.ts\\\textbf{(barrel, transitif)}};
+    \node[indirect, left=18mm of c] (d) {page.tsx\\\textbf{(halaman, transitif)}};
+    \draw[dep] (a) -- (b) node[midway, right, font=\scriptsize] {depends on};
+    \draw[dep] (c) -- (a);
+    \draw[dep] (d) -- (c);
+  \end{tikzpicture}
+  \caption{Ilustrasi dependency graph dan reverse dependency analysis secara transitif}
+  \label{fig:reverse-dep}
+\end{figure}
+
+Gambar~\ref{fig:reverse-dep} menggambarkan penelusuran reverse dependency secara transitif.
+File \texttt{invoiceTheme.ts} (node merah) adalah file yang berubah. Modul
+\texttt{TemplateGallery.tsx} (node oranye) bergantung langsung pada file tersebut sehingga
+masuk sebagai affected module, sedangkan \texttt{index.ts} dan \texttt{page.tsx} (node
+kuning) terdampak secara transitif. Contoh tersebut sekaligus memperlihatkan peran berkas
+\emph{barrel} \texttt{app/components/index.ts} yang menghubungkan komponen ke halaman
+aplikasi, sehingga penelusuran transitif dapat mencakup modul yang jauh dari file yang
+berubah.
+
+\section{Strategi Pemetaan Manual}
+
+Strategi Manual menggunakan pemetaan manual yang disusun dari bukti antarmuka dan dinyatakan sebagai
+artefak eksplisit. Pemetaan ini berfungsi sebagai pembanding terhadap peta coverage otomatis
+pada strategi Coverage. Pemetaan manual disimpan pada berkas \texttt{tia-mapping.json} dalam bentuk
+larik \texttt{mappings}. Setiap entri memuat dua atribut, yaitu
+\texttt{sourcePathPattern} berupa ekspresi reguler terhadap path modul relatif terhadap
+\emph{root} repositori, dan \texttt{relatedTests} berupa daftar path file spec yang terkait.
+Pencocokan dilakukan terhadap path modul menggunakan ekspresi reguler tanpa membedakan huruf
+besar dan kecil. Apabila lebih dari satu pola cocok untuk satu file, seluruh pola yang cocok
+digabungkan dan file spec yang terdaftar dideduplikasi.
+
+Pemetaan disusun melalui prosedur berikut agar dapat direplikasi dan ditinjau ulang.
+
+\begin{enumerate}
+  \item Menginventarisasi seluruh file spec pada suite E2E dasar beserta page object yang digunakan
+        oleh masing-masing file spec melalui \emph{fixture} pada
+        \texttt{e2e/support/test.ts}.
+  \item Mengidentifikasi permukaan antarmuka yang diuji oleh setiap page object, meliputi
+        rute atau langkah wizard, komponen yang diakses melalui \emph{locator}, serta
+        perilaku yang diverifikasi oleh asersi.
+  \item Menelusuri permukaan antarmuka tersebut ke modul source code, misalnya rute ke
+        berkas \texttt{page.tsx} dan \texttt{layout.tsx}, komponen yang diakses ke path
+        komponen, serta perilaku penyimpanan atau validasi ke \emph{context}, \emph{hook},
+        \emph{service}, atau \emph{route handler} terkait.
+  \item Mengelompokkan modul yang memiliki himpunan file spec sasaran identik menjadi satu
+        pola, sehingga jumlah pola tetap ringkas dan tidak terjadi duplikasi entri.
+  \item Menuliskan setiap kelompok sebagai pola path dan mendaftarkan file spec sasaran pada
+        atribut \texttt{relatedTests}.
+  \item Memverifikasi secara programatik bahwa setiap pola cocok dengan paling sedikit satu
+        modul pada \texttt{dep-graph.json} dan bahwa setiap file spec pada
+        \texttt{relatedTests} benar-benar ada pada suite E2E dasar.
+\end{enumerate}
+
+Pemetaan manual akan disusun untuk menjangkau seluruh file spec pada suite E2E dasar. Setiap pola
+menghubungkan sekelompok modul source code dengan file spec sasaran. Sebagai contoh, modul
+\texttt{TemplateGallery.tsx} pada direktori \texttt{app/components/invoice/form/} dipetakan ke
+dua file spec, yaitu \texttt{02-detail-invoice} dan \texttt{06-pratinjau}, sebagaimana
+diilustrasikan pada Gambar~\ref{fig:mapping}. Rincian seluruh pola disimpan sebagai artefak
+dan akan disajikan pada laporan penelitian.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{0.94\textwidth}{!}{%
+  \begin{tikzpicture}[
+    node distance=10mm and 12mm,
+    item/.style={rectangle, draw=black!70, fill=blue!5, align=center,
+      font=\scriptsize, minimum height=12mm, text width=3.6cm},
+    map/.style={rectangle, draw=black!70, fill=green!10, align=center,
+      font=\scriptsize, minimum height=12mm, text width=3.3cm},
+    arrow/.style={-{Stealth[length=2.5mm]}, thick, draw=black!70}
+  ]
+    \node[item] (mod) {\texttt{app/components/}\\\texttt{invoice/form/}\\\texttt{TemplateGallery}\\\texttt{.tsx}\\\textbf{(modul terpetakan)}};
+    \node[map, right=12mm of mod] (map) {pola cocok:\\\texttt{TemplateGallery}\\\texttt{.tsx}};
+    \node[item, right=12mm of map] (s1) {\texttt{02-detail-invoice/}\\\texttt{detail-invoice}\\\texttt{.spec.ts}};
+    \node[item, below=8mm of s1] (s2) {\texttt{06-pratinjau/}\\\texttt{pratinjau.spec.ts}};
+    \draw[arrow] (mod) -- (map);
+    \draw[arrow] (map) -- (s1);
+    \draw[arrow] (map) -- (s2);
+  \end{tikzpicture}}
+  \caption{Ilustrasi pemetaan modul source code ke file spec automated E2E test}
+  \label{fig:mapping}
+\end{figure}
+
+Kelengkapan pemetaan dinilai dengan tiga kriteria yang dapat diperiksa secara programatik.
+Pertama, setiap file spec pada suite E2E dasar menjadi sasaran paling sedikit satu pola. Kedua,
+setiap modul source code aplikasi termasuk salah satu dari dua kategori, yaitu tercakup oleh
+paling sedikit satu pola atau terdaftar sebagai modul tanpa pola pemetaan. Ketiga, tidak
+terdapat pola yang menunjuk file spec di luar suite E2E dasar dan tidak terdapat pola yang tidak
+cocok dengan modul mana pun. Modul tanpa pola tetap dapat terpilih melalui penelusuran
+reverse dependency; apabila penelusuran tersebut tidak menghasilkan file spec terpetakan,
+mekanisme kembali ke full regression testing sesuai aturan fallback.
+
+Validasi pemetaan dilakukan melalui tiga lapis pemeriksaan. Lapis pertama adalah pemeriksaan
+programatik yang mencakup validitas struktur berkas, keberadaan setiap file spec sasaran, dan
+keterpenuhan kriteria kelengkapan. Lapis kedua adalah telusur bukti, yaitu setiap pola memiliki
+catatan berupa file spec, page object, dan permukaan antarmuka yang menjadi dasar penautan.
+Lapis ketiga adalah uji fungsional terbatas pada sampel pola, yaitu menyisipkan gangguan
+fungsional pada modul yang dipetakan dan memastikan file spec sasaran benar-benar mendeteksi
+gangguan tersebut. Validasi dijalankan pada revisi terpisah dan tidak menggunakan data
+skenario evaluasi.
+
+Pemetaan Manual disusun dan dibekukan sebelum peta coverage dibangun. Penyusun peta Manual tidak
+menggunakan data coverage sebagai bahan penyusunan. Urutan ini penting untuk mengurangi risiko
+kontaminasi, yaitu peta manual meniru peta coverage sehingga perbandingan Manual dan Coverage tidak lagi
+mencerminkan perbedaan sumber pemetaan. Setiap perubahan pada peta Manual setelah pembekuan dicatat
+beserta alasannya. Pemetaan Manual disusun sebagai peta best-case dan dibekukan sebelum peta coverage dibangun. Beban penyusunan peta manual tidak diukur sebagai variabel; yang dicatat adalah jumlah pola dan modul, dan perbandingan beban manual vs otomatis dinyatakan berada di luar cakupan.
+
+\section{Aturan Seleksi dan Fallback}
+\label{sec:aturan-seleksi}
+
+Seleksi test akan dilakukan dengan satu skrip yang menerima pilihan strategi Manual atau Coverage. Logika
+seleksi dibuat sama untuk kedua strategi; yang berbeda hanya sumber peta yang digunakan. Dengan
+cara ini, perbedaan hasil seleksi dapat dikaitkan dengan sumber pemetaan dan bukan dengan
+perbedaan implementasi aturan seleksi.
+
+Aturan seleksi ditetapkan sebagai berikut.
+
+\begin{enumerate}
+  \item Apabila file yang berubah merupakan file spec itu sendiri, file spec tersebut selalu
+        dimasukkan ke selected suite.
+  \item Apabila file yang berubah terdapat pada peta, seluruh file spec yang terkait dengan
+        file tersebut dimasukkan ke selected suite. Pada strategi Manual, peta adalah
+        \texttt{tia-mapping.json}; pada strategi Coverage, peta adalah \texttt{coverage-map.json}.
+  \item Apabila file yang berubah tidak terdapat pada peta, reverse dependency analysis
+        dijalankan untuk memperoleh affected modules. Setiap affected module dicari pada peta,
+        lalu file spec yang terkait digabungkan. Pada strategi Manual, seluruh pola yang cocok
+        digabungkan; pada strategi Coverage, seluruh file spec yang memuat affected module
+        digabungkan.
+  \item Seluruh file spec hasil aturan 1 sampai 3 digabungkan dan dideduplikasi, sehingga
+        setiap file spec dihitung satu kali.
+  \item File yang termasuk infrastruktur E2E, build/config runtime, kode server/non-JS, atau
+        aset publik runtime ditangani sesuai Tabel~\ref{tab:kategori-perubahan}. Aksi Manual dan Coverage
+        dapat berbeda karena peta Manual dapat memuat pola manual, sedangkan peta coverage hanya
+        mencakup kode klien. Kategori tersebut tidak dimasukkan ke agregat K1--K3 dan
+        dilaporkan terpisah.
+\end{enumerate}
+
+\begin{table}[H]
+  \centering
+  \caption{Kategori perubahan dan aksi mekanisme seleksi}
+  \label{tab:kategori-perubahan}
+  \scriptsize
+  \setlength{\tabcolsep}{2pt}
+  \begin{tabularx}{\textwidth}{|p{2.6cm}|p{3.8cm}|p{3.2cm}|X|}
+    \hline
+    \textbf{Kategori perubahan} & \textbf{Contoh} & \textbf{Aksi Manual} & \textbf{Aksi Coverage} \\
+    \hline
+    Kode klien JS/TS & \texttt{app/}, \texttt{components/}, \texttt{contexts/}, \texttt{hooks/}, \texttt{lib/}, \texttt{services/} & Peta manual \texttt{tia-mapping.json} & Peta coverage \texttt{coverage-map.json} \\
+    \hline
+    File spec berubah & \texttt{e2e/tests/**/*.spec.ts} & Pilih spec tersebut & Pilih spec tersebut \\
+    \hline
+    Server/API & \texttt{app/api/}, \texttt{lib/server/}, \texttt{services/*/server/} & Peta manual jika pola tersedia; jika tidak, \emph{fallback} & \emph{Fallback} full suite \\
+    \hline
+    Non-JS runtime & JSON i18n, CSS & Peta manual jika pola tersedia; jika tidak, \emph{fallback} & \emph{Fallback} full suite \\
+    \hline
+    Infrastruktur E2E & \texttt{e2e/pages}, \texttt{e2e/support}, \texttt{e2e/data}, \texttt{playwright.config.ts} & \emph{Fallback} full suite & \emph{Fallback} full suite \\
+    \hline
+    Build/config runtime & \texttt{next.config.js}, \texttt{package.json}, \texttt{tsconfig.json} & \emph{Fallback} full suite & \emph{Fallback} full suite \\
+    \hline
+    Dokumentasi non-runtime & \texttt{docs/}, README & Tidak ada test & Tidak ada test \\
+    \hline
+    Aset publik runtime & \texttt{public/assets}, gambar, font & \emph{Fallback} full suite & \emph{Fallback} full suite \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+Kategori server/API, non-JS runtime, infrastruktur E2E, build/config, dan aset publik runtime tidak dimasukkan ke agregat K1--K3; aksi Manual dan Coverage dapat berbeda karena sumber peta berbeda. Pada strategi Manual, perubahan server/non-JS dapat dipilih apabila tersedia pola manual yang relevan; jika tidak ada pola, Manual melakukan fallback. Pada strategi Coverage, perubahan server/non-JS selalu melakukan fallback karena berada di luar cakupan coverage.
+
+Aturan peta langsung ditetapkan berdasarkan karakteristik dependency pada aplikasi web modern.
+Komponen aplikasi umumnya diekspor melalui berkas \emph{barrel} dan diimpor oleh komponen lain
+secara berlapis, sehingga penelusuran transitif dari satu modul dapat mencapai hampir seluruh
+aplikasi. Perubahan pada komponen bersama karena itu dapat menghasilkan banyak affected modules
+dan memilih seluruh file spec. Peta langsung menghubungkan modul tersebut ke file spec yang
+menguji permukaan antarmukanya, sehingga seleksi tetap terarah. Perilaku
+\emph{over-approximation} pada penelusuran transitif merupakan konsekuensi yang dikenal
+pada RTS \citep{rothermel1996,gligoric2015}.
+
+Mekanisme menerapkan fallback konservatif dengan menjalankan seluruh test suite apabila
+terdapat kondisi berikut: tidak terdapat file yang berubah; pembentukan dependency graph gagal;
+file source yang berubah tidak ditemukan pada \texttt{dep-graph.json}; file spec yang terdaftar
+pada peta tidak ditemukan pada repositori; atau terdapat perubahan pada file source tetapi
+tidak ada file spec yang terpilih. Apabila file yang berubah termasuk dokumentasi non-runtime,
+mekanisme tidak menjalankan test dan kondisi tersebut dicatat berbeda dari fallback. Aset publik
+runtime, infrastruktur E2E, kode server/non-JS, dan build/config runtime mengikuti
+Tabel~\ref{tab:kategori-perubahan}; apabila paling sedikit satu file yang berubah termasuk
+kategori fallback, seluruh suite dijalankan. Setiap kejadian fallback dicatat agar dapat dibedakan
+dari seleksi yang berhasil. Fallback diarahkan pada full regression testing karena tujuan
+utama RTS adalah menjaga agar tidak ada test relevan yang terlewat
+\citep{rothermel1996,frankl2003}.
+
+Selected test suite direpresentasikan sebagai himpunan unik path file spec yang kemudian
+dieksekusi menggunakan Playwright. Karena seleksi dilakukan pada granularitas file spec,
+jumlah test yang dieksekusi pada selective testing sama dengan jumlah test case pada file spec
+yang terpilih, sedangkan full regression testing mengeksekusi seluruh 95 test case pada suite E2E dasar. Granularitas ini menjadi batas atas ketepatan seleksi yang dapat dicapai: mekanisme
+tidak memilih test case individual di dalam sebuah file spec, sehingga file spec yang terpilih
+selalu menyumbangkan seluruh test case-nya. Konsekuensi tersebut dinyatakan sebagai
+keterbatasan pada Bagian~\ref{sec:validitas}.
+
+\section{Skenario Perubahan Terkontrol}
+
+Perubahan source code pada penelitian ini diberikan melalui skenario perubahan terkontrol.
+Setiap skenario menerapkan perubahan pada file source code yang ditentukan, kemudian
+file yang berubah diidentifikasi melalui \texttt{git diff} sehingga dampak perubahan dapat
+diamati secara terkontrol dan eksperimen dapat direproduksi. Skenario ditetapkan sebelum
+eksperimen dijalankan dan tidak diubah berdasarkan hasil seleksi.
+
+Skenario dampak sempit dan dampak luas dibedakan berdasarkan karakteristik graf dependency revisi dasar, bukan berdasarkan hasil seleksi atau peta. K1 (\emph{dampak sempit}) adalah perubahan pada modul klien dengan jumlah dependent transitif kurang dari atau sama dengan persentil ke-25 graf revisi dasar. K2 (\emph{dampak luas}) adalah perubahan pada modul klien dengan jumlah dependent transitif lebih dari atau sama dengan persentil ke-75. Modul di antara kedua ambang tidak dipakai. K3 adalah set terpisah berisi perubahan \emph{fault-inducing} pada kode sisi klien, dipilih dari modul di luar sampel K1/K2 agar tidak tumpang tindih. Jumlah dependent transitif dihitung sebagai jumlah modul klien yang bergantung pada modul tersebut secara langsung atau transitif, di luar modul itu sendiri, \emph{third-party}, dan aset. Definisi operasional kategori disajikan pada Tabel~\ref{tab:skenario}.
+
+\begin{table}[H]
+  \centering
+  \caption{Kategori skenario perubahan terkontrol}
+  \label{tab:skenario}
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabularx}{\textwidth}{|c|p{2.8cm}|p{4.4cm}|X|}
+    \hline
+    \textbf{ID} & \textbf{Kategori} & \textbf{Kriteria kategori} & \textbf{Contoh perubahan} \\
+    \hline
+    K1 & Dampak sempit & Jumlah dependent transitif $\le$ persentil ke-25 graf revisi dasar & Perubahan pada komponen tampilan dengan sedikit dependent \\
+    \hline
+    K2 & Dampak luas & Jumlah dependent transitif $\ge$ persentil ke-75 graf revisi dasar & Perubahan pada context, layout, atau modul utilitas yang digunakan banyak halaman \\
+    \hline
+    K3 & Fault-inducing & Set terpisah; dipilih dari modul di luar sampel K1/K2; membuat minimal satu test gagal pada Full & Perubahan validasi, perhitungan, atau aturan fungsional \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+Jumlah skenario ditetapkan 24: 8 K1, 8 K2, dan 8 K3 yang terdeteksi Full. K3 dipilih dari 12 kandidat fault; jika fault yang terdeteksi Full kurang dari 8, kandidat ditambah hingga 8 atau jumlah aktual dilaporkan. Jika pool K1 atau K2 kurang dari 8 modul, seluruh pool dipakai atau ambang dilonggarkan ke persentil 33/67 dan pelonggaran dicatat. Modul dengan 0 dependent boleh masuk K1. Pemilihan file dilakukan secara acak berstrata dengan \emph{seed} yang dicatat agar pemilihan dapat direproduksi. Seluruh skenario dampak sempit dan dampak luas diterapkan pada kode sisi klien. Perubahan pada kode server, berkas non-JavaScript, atau infrastruktur E2E dilaporkan terpisah dan tidak dimasukkan ke agregat K1--K3.
+
+Pada K3, teknik \emph{seeded functional defects} digunakan, yaitu penyisipan kesalahan fungsional yang terkendali, misalnya mengubah validasi, mengubah perhitungan, atau menonaktifkan suatu aturan. Pola penyisipan fault ditetapkan sebelum pilot. Setiap
+fault diuji terlebih dahulu dengan full regression testing. Hanya fault yang membuat paling
+sedikit satu test gagal yang digunakan untuk mengevaluasi retensi; fault tanpa detector
+dilaporkan terpisah. Dengan demikian, retensi deteksi kegagalan bersifat kondisional pada
+fault yang benar-benar dapat dideteksi oleh revisi dasar. Selain fault sintetis, commit nyata dari
+riwayat repositori dapat ditambahkan apabila memenuhi kriteria kategori dan layak untuk
+dianalisis.
+
+\section{Protokol Pengukuran dan Metrik Evaluasi}
+
+\subsection{Protokol Pengukuran}
+
+Setiap skenario perubahan terkontrol dijalankan melalui protokol yang sama. Pada setiap
+skenario, ketiga strategi dijalankan pada revisi kode dan lingkungan eksekusi yang sama.
+Full regression testing dijalankan untuk memperoleh hasil pembanding, sedangkan Manual dan Coverage
+dijalankan untuk memperoleh hasil perlakuan. Rancangan perbandingan ketiga strategi
+ditunjukkan pada Gambar~\ref{fig:desain-eksperimen}.
+
+Langkah-langkah protokol pengukuran adalah sebagai berikut.
+
+\begin{enumerate}
+  \item Menyiapkan revisi dasar dan memastikan seluruh automated E2E test dalam kondisi
+        lulus.
+  \item Menerapkan satu skenario perubahan terkontrol pada source code dan mengidentifikasi
+        file yang berubah menggunakan \texttt{git diff}.
+  \item Menyegarkan dependency graph pada revisi yang diuji dan memuat peta Manual serta peta
+        coverage yang dibekukan.
+  \item Menjalankan Full, Manual, dan Coverage pada revisi yang sama. Urutan strategi dirotasi antar
+        skenario untuk mengurangi efek urutan dan cache. Sebelum pengukuran waktu, dilakukan
+        \emph{warm-up} agar kondisi browser dan server stabil.
+  \item Mencatat jumlah test, waktu analisis, waktu eksekusi, daftar test yang gagal, file
+        spec terpilih, sumber pemetaan setiap file spec (peta langsung atau reverse
+        dependency), dan status fallback.
+  \item Menghitung metrik evaluasi berdasarkan hasil ketiga strategi.
+  \item Mengembalikan source code ke kondisi revisi dasar menggunakan Git sebelum menjalankan
+        skenario berikutnya.
+  \item Mengulang langkah 2 sampai 7 untuk seluruh skenario perubahan terkontrol.
+\end{enumerate}
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[
+    node distance=8mm and 5mm,
+    rev/.style={rectangle, rounded corners, draw=black!70, fill=blue!10,
+      text width=7.4cm, align=center, minimum height=9mm, font=\small},
+    strat/.style={rectangle, rounded corners, draw=black!70, fill=green!8,
+      text width=3.6cm, align=center, minimum height=14mm, font=\footnotesize},
+    meas/.style={rectangle, rounded corners, draw=black!70, fill=orange!12,
+      text width=6.2cm, align=center, minimum height=9mm, font=\small},
+    arrow/.style={-{Stealth[length=2.5mm]}, thick, draw=black!70}
+  ]
+    \node[rev] (rev) {Revisi kode dengan perubahan terkontrol};
+    \node[strat, below=12mm of rev, xshift=-4.2cm] (f) {\textbf{Full}\\Full regression testing\\(seluruh 95 test)};
+    \node[strat, below=12mm of rev] (m) {\textbf{Manual}\\TIA dengan pemetaan manual\\\texttt{tia-mapping.json}};
+    \node[strat, below=12mm of rev, xshift=4.2cm] (h) {\textbf{Coverage}\\TIA dengan peta coverage\\\texttt{coverage-map.json}};
+    \node[meas, below=40mm of rev] (meas) {Pengukuran metrik per skenario};
+    \draw[arrow] (rev) -- (f);
+    \draw[arrow] (rev) -- (m);
+    \draw[arrow] (rev) -- (h);
+    \draw[arrow] (f) |- (meas);
+    \draw[arrow] (m) -- (meas);
+    \draw[arrow] (h) |- (meas);
+  \end{tikzpicture}
+  \caption{Rancangan perbandingan full regression testing, TIA dengan pemetaan manual, dan TIA dengan peta coverage. Manual dan Coverage sama-sama memakai reverse dependency untuk file yang tidak tercakup peta.}
+  \label{fig:desain-eksperimen}
+\end{figure}
+
+Pengukuran waktu dilakukan pada production build dengan instrumentasi coverage dimatikan. Setiap skenario memerlukan \texttt{next build} ulang pada revisi yang diuji; waktu build dan startup server dicatat terpisah dan tidak dimasukkan ke $T_{full}$ atau $T_{sel,total}$. Untuk subset skenario waktu yang ditetapkan sebelum eksperimen (8 skenario: 4 K1 dan 4 K2), Full dan selected suite masing-masing dijalankan tiga kali; median dan rentang dilaporkan. Skenario lain dijalankan satu kali untuk metrik non-waktu. Pada skenario K3, Full dijalankan sekali untuk memperoleh kandidat test gagal, lalu test yang gagal dijalankan ulang dua kali; $Fail_{full}$ hanya memuat test yang gagal konsisten. Reporter JSON Playwright diaktifkan agar durasi dan status setiap test dapat diolah kembali. Tidak ada strategi tambahan yang dijalankan sebagai perlakuan terpisah. Pengukuran dilakukan dengan laptop terhubung listrik, mode performa, dan tanpa proses lain yang berat. $T_{full}$ adalah waktu eksekusi 95 test tanpa analisis; $T_{sel,total}$ adalah waktu analisis ditambah waktu eksekusi selected suite.
+
+\subsection{Metrik Evaluasi}
+
+Evaluasi difokuskan pada metrik yang menjawab pertanyaan penelitian, yaitu \emph{test reduction}, \emph{execution-time reduction}, retensi deteksi kegagalan, \emph{detection per fault}, dan rasio fallback. Metrik tersebut mengacu pada
+dimensi evaluasi RTS yang digunakan pada penelitian terdahulu, khususnya \emph{safety} dan
+pengurangan waktu eksekusi \citep{rothermel1996,rothermel1998,frankl2003,shi2019}. Definisi
+operasional dan formula metrik disajikan pada Tabel~\ref{tab:metrik}.
+
+\begin{table}[H]
+  \centering
+  \caption{Definisi operasional dan formula metrik evaluasi}
+  \label{tab:metrik}
+  \small
+  \begin{tabularx}{\textwidth}{|>{\RaggedRight\arraybackslash}p{3.5cm}|>{\RaggedRight\arraybackslash}p{4.8cm}|X|}
+    \hline
+    \textbf{Metrik} & \textbf{Definisi} & \textbf{Formula} \\
+    \hline
+    Test reduction & Persentase pengurangan jumlah test yang dieksekusi dibandingkan dengan Full & $\frac{N_{full} - N_{sel}}{N_{full}} \times 100\%$ \\
+    \hline
+    Execution-time reduction & Persentase pengurangan waktu total dibandingkan dengan Full; waktu total mencakup analisis dan eksekusi selected suite; build dan startup server terpisah & $\frac{T_{full} - T_{sel,total}}{T_{full}} \times 100\%$ \\
+    \hline
+    Retensi deteksi kegagalan & Proporsi test gagal pada Full (khusus K3) yang tetap termasuk dalam selected suite & $\frac{|Fail_{full} \cap Sel|}{|Fail_{full}|}$ \\
+    \hline
+    Detection per fault & Proporsi fault K3 yang tertangkap; fault tertangkap jika minimal satu test gagal pada Full ada di Sel & $\frac{n_{fault,caught}}{n_{fault,K3}} \times 100\%$ \\
+    \hline
+    Rasio fallback & Proporsi skenario yang memerlukan E2E dan memicu fallback ke full suite & $\frac{n_{fallback}}{n_{skenario}} \times 100\%$ \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+Keterangan: $N_{full}$ adalah jumlah test pada full regression testing, yaitu 95 test case; $N_{sel}$ adalah jumlah test pada selected test suite, yang dihitung dari total test case pada file spec yang terpilih; $T_{full}$ adalah waktu eksekusi 95 test tanpa analisis, build, dan startup server; $T_{sel,total}$ adalah waktu analisis ditambah waktu eksekusi selected suite; $Fail_{full}$ adalah himpunan test yang gagal pada full regression testing; $Sel$ adalah himpunan test case yang termasuk dalam selected test suite; $n_{fault,caught}$ adalah jumlah fault K3 yang tertangkap; dan $n_{fault,K3}$ adalah jumlah fault K3 yang dianalisis.
+
+Pemetaan pertanyaan penelitian ke metrik adalah sebagai berikut. RQ1 dijawab oleh \emph{test reduction} dan \emph{execution-time reduction}. RQ2 dijawab oleh retensi deteksi kegagalan dan \emph{detection per fault}. RQ3 dijawab oleh selisih jumlah dan komposisi file spec terpilih, rasio fallback, dan dekomposisi sumber pemetaan Coverage (peta langsung vs reverse dependency). Dengan pemetaan ini, setiap pertanyaan penelitian memiliki metrik operasional dan setiap metrik utama dapat dikaitkan kembali ke pertanyaan penelitian.
+
+Waktu analisis mencakup penyegaran dependency graph dan eksekusi skrip seleksi. Waktu pembangunan dan pemeliharaan peta tidak dievaluasi sebagai metrik; perbandingan waktu hanya mencakup biaya per perubahan. Batasan ini dinyatakan pada Bagian~\ref{sec:validitas}. Perhitungan retensi hanya dilakukan pada skenario K3 dan menggunakan irisan antara test yang gagal pada Full dan himpunan test yang dieksekusi, bukan irisan dengan test yang gagal pada selected suite. Pilihan ini menghindari distorsi akibat \emph{flakiness}: test yang terpilih dan seharusnya gagal tetap dihitung sebagai tertangkap walaupun pada eksekusi selected suite test tersebut lulus karena gangguan non-deterministik.
+
+\emph{Precision} penuh tidak diukur karena tidak tersedia \emph{ground truth} relevansi yang lengkap untuk automated E2E test. Jaccard antara dua perekaman peta dilaporkan hanya sebagai statistik deskriptif kemiripan peta, bukan sebagai ukuran kebenaran atau bias.
+
+Strategi coverage-only (peta coverage tanpa reverse dependency) tidak dijalankan sebagai strategi terpisah. Untuk menjawab RQ3, hasil seleksi Coverage didekomposisi berdasarkan sumber pemetaan setiap file spec, yaitu peta langsung atau reverse dependency. Jika sebuah spec terpilih melalui peta langsung dan reverse dependency sekaligus, spec tersebut dihitung sebagai peta langsung. Dekomposisi ini dihitung secara offline dari hasil eksekusi Coverage dan tidak menghasilkan waktu eksekusi tersendiri. Dengan demikian, strategi tersebut bukan perlakuan keempat dan tidak dilaporkan sebagai perlakuan.
+
+\section{Validasi pada Continuous Integration}
+\label{sec:validasi-ci}
+
+Validasi pada CI dilakukan untuk menilai kelayakan penerapan mekanisme di lingkungan yang
+berbeda dari lingkungan pengukuran lokal. Peta coverage dan peta Manual dibangun sekali di lokal,
+lalu disimpan pada repositori. CI tidak membangun ulang peta; CI hanya menjalankan seleksi dan
+Playwright pada sampel kecil skenario untuk ketiga strategi. Waktu CI dilaporkan sebagai bukti
+kelayakan, bukan sebagai dasar utama pengambilan kesimpulan.
+
+Pekerjaan yang diperlukan untuk validasi CI meliputi penambahan langkah build dan start atau
+konfigurasi \emph{webServer} Playwright, penetapan \emph{timeout}, penyamaan versi Node antara
+lingkungan lokal dan CI, penonaktifan retry saat validasi, penggunaan \texttt{pwsh} pada runner
+Ubuntu, dan penyesuaian path agar menggunakan pemisah \texttt{/}. Klaim mengenai kuota atau
+batas waktu CI tidak dibuat sebelum diukur.
+
+
+\section{Analisis Data dan Ancaman terhadap Validitas}
+\label{sec:validitas}
+
+\subsection{Analisis Data}
+
+Analisis data dilakukan secara deskriptif. Untuk setiap skenario perubahan terkontrol, dihitung nilai \emph{test reduction}, \emph{execution-time reduction}, retensi deteksi kegagalan (khusus K3), \emph{detection per fault}, dan rasio fallback. Hasil per skenario kemudian dirangkum dalam tabel; untuk pengulangan waktu ($n=3$) dilaporkan median dan rentang, sedangkan untuk agregat antar skenario dilaporkan median dan rentang antar skenario. Analisis juga mempertimbangkan dampak sempit dan dampak luas untuk RQ1, serta K3 untuk RQ2, guna melihat bagaimana karakteristik dependency dan pemetaan memengaruhi efektivitas seleksi.
+
+Selain nilai agregat, dilaporkan distribusi jumlah file spec yang terpilih per skenario, jumlah
+kejadian fallback, dan dekomposisi sumber pemetaan pada strategi Coverage. Distribusi diperlukan karena
+nilai rata-rata dapat menyembunyikan kasus ekstrem, misalnya perubahan yang memilih seluruh
+file spec atau perubahan yang tidak memilih file spec sama sekali. Perbandingan Manual dan Coverage
+dilaporkan sebagai selisih hasil seleksi dan konsekuensinya, bukan sebagai klaim bahwa salah
+satu strategi selalu lebih baik.
+
+\subsection{Ancaman terhadap Validitas}
+
+Ancaman terhadap validitas diidentifikasi berdasarkan kerangka validitas eksperimen perangkat
+lunak, yang mencakup validitas konstruk, validitas internal, validitas eksternal, dan validitas
+kesimpulan \citep{sjoberg2022,vegas2015}. Ancaman tersebut beserta strategi mitigasinya
+disajikan pada Tabel~\ref{tab:validitas}.
+
+\begin{table}[H]
+  \centering
+  \caption{Ancaman terhadap validitas dan mitigasi}
+  \label{tab:validitas}
+  \footnotesize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabularx}{\textwidth}{|>{\RaggedRight\arraybackslash}p{2.5cm}|>{\RaggedRight\arraybackslash}p{5.3cm}|>{\RaggedRight\arraybackslash}X|}
+    \hline
+    \textbf{Jenis validitas} & \textbf{Ancaman} & \textbf{Mitigasi} \\
+    \hline
+    Konstruk & Pemetaan manual dan suite E2E disusun peneliti; dependency statis tidak menangkap hubungan runtime; peta coverage hanya mencakup kode klien dan level file; precision penuh tidak diukur; source map dapat salah memetakan & Peta Manual dan suite E2E dibekukan sebelum peta coverage dibangun; prosedur konstruksi dan validasi tiga lapis ditetapkan; fallback konservatif diterapkan; precision tidak diklaim; validasi source map direncanakan sebelum eksperimen; generalisasi dibatasi \\
+    \hline
+    Internal & Kebisingan lingkungan, cache, urutan eksekusi, flakiness, dan overhead instrumentasi & Ketiga strategi dijalankan pada revisi dan lingkungan yang sama; retry 0; warm-up; urutan Full/Manual/Coverage dirotasi; instrumentasi coverage dimatikan saat pengukuran waktu; revisi dasar hijau; test gagal diulang untuk memastikan konsistensi \\
+    \hline
+    Eksternal & Hanya satu aplikasi, satu framework, satu stack teknologi, satu viewport, dan skenario sintetis; suite E2E buatan peneliti; perbedaan lingkungan lokal dan CI & Generalisasi dinyatakan sebagai keterbatasan; konteks, versi, dan konfigurasi didokumentasikan; validasi CI hanya untuk kelayakan; representativitas suite dibahas \\
+    \hline
+    Kesimpulan & Jumlah skenario terbatas dan dipilih peneliti; retensi kondisional pada fault yang terdeteksi Full; jumlah fault terdeteksi dapat kurang dari 8; peta dapat usang & Skenario ditetapkan sebelum eksperimen dengan stratifikasi dan seed; hasil dilaporkan per skenario; fault tanpa detector dilaporkan terpisah; jumlah aktual dilaporkan; staleness dinyatakan sebagai keterbatasan dan saran penelitian lanjutan \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+Ancaman konstruk mendapat perhatian utama karena peta memegang peran besar dalam menentukan
+hasil seleksi. Pemetaan yang terlalu longgar akan menaikkan jumlah test yang dieksekusi,
+sedangkan pemetaan yang terlalu ketat berpotensi menghilangkan test yang seharusnya dijalankan.
+Kedua arah kesalahan tersebut memengaruhi interpretasi metrik, sehingga peta diperlakukan
+sebagai artefak yang dapat diperiksa ulang dan bukan sebagai asumsi yang tersembunyi
+\citep{white2020,sjoberg2022}.
+
+Peta coverage dapat bersifat \emph{over-approximate} karena banyak file muncul di banyak file spec, dan dapat bersifat \emph{under-approximate} karena coverage tidak bertahan melewati navigasi dokumen penuh. Pada pendekatan berbasis eksekusi, pemetaan hanya mencakup file yang benar-benar tereksekusi; namun, karena agregasi dilakukan pada level file, tidak ada jaminan bahwa fungsi yang berubah tereksekusi. Jaminan tersebut juga tidak berlaku untuk kode server, berkas non-JavaScript, efek tidak langsung, atau kode yang hilang akibat navigasi dokumen penuh. Oleh karena itu, retensi deteksi kegagalan selalu dibaca bersama test reduction dan distribusi file spec terpilih.
+
+Seleksi dilakukan pada granularitas file spec. Mekanisme tidak memilih test case individual di
+dalam file spec, sehingga file spec yang terpilih selalu membawa seluruh test case-nya. Batas
+granularitas ini menjelaskan mengapa nilai test reduction pada penelitian ini merupakan batas
+bawah dari pengurangan yang mungkin dicapai apabila seleksi dilakukan pada tingkat test case.
+
+Peta dapat menjadi usang apabila struktur dependency berubah setelah peta dibangun. Penelitian ini tidak mengukur staleness secara terpisah; kondisi tersebut dinyatakan sebagai keterbatasan dan saran untuk penelitian lanjutan. Kebenaran pemetaan source map tidak diukur sebagai variabel; kesalahan pemetaan tetap mungkin dan dinyatakan sebagai keterbatasan. Biaya pembangunan dan pemeliharaan peta, baik manual maupun otomatis, tidak dievaluasi; perbandingan waktu hanya mencakup biaya per perubahan. Jika peta coverage tidak dapat dibangun atau tidak layak digunakan, penelitian melaporkan kegagalan tersebut sebagai temuan dan menggunakan peta manual sebagai pembanding utama; RQ3 dijawab secara terbatas. Penyimpangan dari rencana tersebut akan dicatat dan dilaporkan secara eksplisit.
+
+Berdasarkan uraian pada bab ini, rancangan penelitian mencakup objek dan lingkungan penelitian, variabel, suite E2E dasar dan revisi dasar, pembentukan peta coverage, dependency graph dan reverse dependency, strategi pemetaan manual, aturan seleksi dan fallback, skenario perubahan terkontrol, protokol dan metrik evaluasi, validasi pada CI, serta analisis data dan ancaman terhadap validitas. Rancangan ini menjadi acuan pelaksanaan eksperimen dan pelaporan
+hasil pada tahap penelitian berikutnya.

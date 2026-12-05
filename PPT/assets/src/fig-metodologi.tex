@@ -1,0 +1,24 @@
+\documentclass[border=8pt]{standalone}
+\input{pre-big.tex}
+\hyphenpenalty=10000
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \path[use as bounding box] (0,0) rectangle (12,10);
+
+  \tikzset{mt/.style={rectangle, rounded corners=4pt, draw=navy!50, fill=pale, align=center,
+    text width=3.1cm, minimum height=2.1cm, font=\large, inner sep=4pt}}
+
+  \node[mt] (s1) at (2.2,7.9) {\textbf{1}\\Siapkan suite};
+  \node[mt] (s2) at (6.0,7.9) {\textbf{2}\\Peta Manual};
+  \node[mt] (s3) at (9.8,7.9) {\textbf{3}\\Peta coverage};
+  \node[mt] (s6) at (9.8,4.4) {\textbf{6}\\Analisis + CI};
+  \node[mt] (s5) at (6.0,4.4) {\textbf{5}\\Tiga strategi};
+  \node[mt, fill=gold!12, draw=gold!70] (s4) at (2.2,4.4) {\textbf{4}\\Bekukan aturan};
+
+  \draw[arrow] (s1) -- (s2);
+  \draw[arrow] (s2) -- (s3);
+  \draw[arrow] (s3) -- (s6);
+  \draw[arrow] (s6) -- (s5);
+  \draw[arrow] (s5) -- (s4);
+\end{tikzpicture}
+\end{document}

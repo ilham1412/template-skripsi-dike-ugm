@@ -1,81 +1,882 @@
 \chapter{METODE DAN RANCANGAN PENELITIAN}
 
+Bab ini menjelaskan metode dan rancangan penelitian yang digunakan untuk mengevaluasi
+Test Impact Analysis (TIA) berbasis dependency pada automated end-to-end (E2E) testing
+menggunakan Playwright dalam lingkungan Continuous Integration (CI). Penjelasan disusun
+mulai dari gambaran umum penelitian, objek dan lingkungan penelitian, variabel penelitian,
+baseline automated E2E testing, mekanisme TIA, skenario perubahan terkontrol, protokol
+pengukuran dan metrik evaluasi, hingga analisis data dan ancaman terhadap validitas.
+
 \section{Deskripsi Umum Penelitian}
 
-% TODO: Jelaskan gambaran besar penelitian yang akan dilakukan.
+Penelitian ini merupakan penelitian eksperimental dengan pendekatan evaluasi empiris
+terkontrol. Penelitian membandingkan dua strategi eksekusi pengujian, yaitu
+\emph{full regression testing} sebagai baseline dan \emph{selective testing} berbasis hasil
+dependency-based TIA sebagai perlakuan. Kedua strategi dijalankan pada revisi kode yang
+sama dan lingkungan eksekusi yang sama agar perbandingan bersifat adil.
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.
+Secara umum, alur penelitian dimulai dari penyiapan objek penelitian dan baseline automated
+E2E testing, pembentukan dependency graph, penyusunan dan validasi pemetaan antara modul
+source code dan E2E test, penentuan skenario perubahan terkontrol, pelaksanaan reverse
+dependency analysis untuk memperoleh \emph{affected modules}, penentuan selected test suite
+melalui aturan seleksi dan Regression Test Selection (RTS), eksekusi selected suite dan full
+suite, pengukuran metrik, serta analisis hasil. Bagan alir metodologi penelitian ditunjukkan
+pada Gambar~\ref{fig:bagan-alir}.
 
-\section{Metodologi}
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[
+    node distance=5mm,
+    box/.style={rectangle, rounded corners, draw=black!70, fill=blue!5,
+      text width=9.2cm, align=center, minimum height=8mm, font=\small},
+    arrow/.style={-{Stealth[length=2.5mm]}, thick, draw=black!70}
+  ]
+    \node[box] (n1) {Studi literatur dan penetapan ruang lingkup penelitian};
+    \node[box, below=of n1] (n2) {Penyiapan objek penelitian (Invoify) dan baseline automated E2E testing};
+    \node[box, below=of n2] (n3) {Pembentukan dependency graph dengan dependency-cruiser};
+    \node[box, below=of n3] (n4) {Penyusunan dan validasi pemetaan modul source code ke automated E2E test};
+    \node[box, below=of n4] (n5) {Penentuan skenario perubahan terkontrol};
+    \node[box, below=of n5] (n6) {Reverse dependency analysis untuk memperoleh affected modules};
+    \node[box, below=of n6] (n7) {Penentuan selected test suite melalui aturan prioritas pemetaan dan fallback konservatif};
+    \node[box, below=of n7] (n8) {Eksekusi full suite (baseline) dan selected suite (perlakuan)};
+    \node[box, below=of n8] (n9) {Pengukuran metrik evaluasi};
+    \node[box, below=of n9] (n10) {Analisis data, evaluasi, dan penarikan kesimpulan};
+    \foreach \a/\b in {n1/n2,n2/n3,n3/n4,n4/n5,n5/n6,n6/n7,n7/n8,n8/n9,n9/n10} {
+      \draw[arrow] (\a) -- (\b);
+    }
+  \end{tikzpicture}
+  \caption{Bagan alir metodologi penelitian}
+  \label{fig:bagan-alir}
+\end{figure}
 
-% TODO: Jelaskan metode penelitian yang digunakan.
-% Contoh: Research and Development (R&D), Eksperimental, Studi Kasus, dll.
+Gambar~\ref{fig:bagan-alir} memperlihatkan alur penelitian secara keseluruhan. Tahapan
+dimulai dari studi literatur dan penetapan ruang lingkup, dilanjutkan penyiapan objek
+penelitian (Invoify) beserta baseline automated E2E testing. Setelah itu dilakukan
+pembentukan dependency graph, penyusunan pemetaan modul source code ke automated E2E test,
+serta validasi pemetaan tersebut. Reverse dependency analysis digunakan untuk memperoleh
+affected modules, yang bersama hasil pencocokan pola pemetaan diubah menjadi selected test
+suite melalui aturan seleksi. Kedua strategi, yaitu full suite sebagai baseline dan selected
+suite sebagai perlakuan, dieksekusi dan diukur metriknya, lalu hasilnya dianalisis untuk
+menarik kesimpulan.
 
-Tahapan penelitian dilakukan secara sistematis sebagai berikut:
+Mekanisme seleksi dalam penelitian ini tersusun atas dua komponen yang saling melengkapi.
+Komponen pertama adalah dependency graph yang menentukan propagasi dampak perubahan dari file
+yang berubah ke modul lain melalui reverse dependency analysis. Komponen kedua adalah
+pemetaan modul ke automated E2E test yang menjembatani modul hasil propagasi ke file spec
+yang relevan. Dependency graph tidak dapat memilih test secara mandiri karena hanya
+menghubungkan source code dengan source code, sedangkan automated E2E test menguji aplikasi
+melalui antarmuka dan tidak memiliki tautan statis ke modul aplikasi. Oleh karena itu,
+pemetaan diperlakukan sebagai komponen metode yang dideklarasikan, dibekukan sebelum
+eksperimen, dan divalidasi, bukan sebagai detail implementasi.
+
+\section{Objek dan Lingkungan Penelitian}
+
+\subsection{Objek Penelitian}
+
+Objek penelitian ini adalah \emph{Invoify}, yaitu sebuah aplikasi web open-source untuk
+pembuatan faktur (invoice) yang dibangun menggunakan Next.js, React, TypeScript,
+Tailwind CSS, dan shadcn/ui \citep{invoify}. Invoify dipilih karena beberapa alasan. Pertama, Invoify
+merupakan aplikasi web modern berbasis React dan TypeScript sehingga representatif untuk
+konteks pengembangan web saat ini. Kedua, Invoify memiliki struktur file dan modul yang
+cukup jelas sehingga dependency statis antar file dapat dianalisis. Ketiga, Invoify telah
+memiliki automated E2E test menggunakan Playwright yang dapat dijadikan baseline
+pengujian. Keempat, aplikasi ini bersifat open-source sehingga eksperimen dapat
+direproduksi.
+
+Pada penelitian ini, yang diuji adalah kode aplikasi Invoify beserta automated E2E test
+yang menyertainya. Penelitian tidak bertujuan mengembangkan algoritma TIA atau RTS baru,
+melainkan mengevaluasi penerapan pendekatan dependency-based TIA yang relatif sederhana
+pada konteks automated browser-based E2E testing.
+
+\subsection{Lingkungan Perangkat Keras}
+
+Eksperimen dijalankan pada satu perangkat keras yang sama untuk seluruh skenario agar
+kondisi pengukuran konsisten. Spesifikasi perangkat keras yang digunakan adalah laptop
+Acer Nitro 5 (AN515-58) dengan memori 16 GB dan penyimpanan SSD 512 GB.
+
+\subsection{Lingkungan Perangkat Lunak}
+
+Eksperimen dijalankan pada sistem operasi Windows dengan antarmuka baris perintah
+PowerShell. Perangkat lunak utama meliputi Node.js sebagai runtime, Playwright sebagai
+framework automated E2E testing \citep{playwright}, dependency-cruiser sebagai alat analisis
+dependency statis, serta Git sebagai alat pengelola versi. Spesifikasi lingkungan perangkat lunak
+secara lengkap disajikan pada Tabel~\ref{tab:lingkungan}.
+
+\begin{table}[H]
+  \centering
+  \caption{Spesifikasi lingkungan penelitian}
+  \label{tab:lingkungan}
+  \small
+  \begin{tabularx}{\textwidth}{|l|X|}
+    \hline
+    \textbf{Komponen} & \textbf{Spesifikasi} \\
+    \hline
+    Perangkat keras & Acer Nitro 5 (AN515-58), RAM 16 GB, SSD 512 GB \\
+    \hline
+    Sistem operasi & Windows \\
+    \hline
+    Shell & PowerShell \\
+    \hline
+    Editor kode & Visual Studio Code / Zed / Cursor \\
+    \hline
+    Runtime & Node.js \\
+    \hline
+    Aplikasi objek & Invoify (Next.js 15.3.8, React 18.2.0, TypeScript 5.2.2, Tailwind CSS 3.3.5) \\
+    \hline
+    Framework E2E & Playwright 1.62.1 \\
+    \hline
+    Analisis dependency & dependency-cruiser 18.5.0 \\
+    \hline
+    Pengelola versi & Git \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+\section{Variabel Penelitian}
+
+Variabel penelitian dibedakan menjadi variabel independen, variabel dependen, dan
+variabel terkontrol. Variabel independen adalah strategi eksekusi pengujian yang menjadi
+perlakuan, yaitu \emph{full regression testing} dan \emph{selective testing} berbasis
+dependency-based TIA. Variabel dependen adalah besaran yang diukur untuk menilai
+efektivitas pendekatan, yaitu jumlah test yang dieksekusi, waktu eksekusi pengujian, dan
+kemampuan seleksi test dalam mempertahankan test yang relevan. Variabel terkontrol adalah
+aspek yang dijaga tetap agar perbandingan valid, misalnya perangkat keras, versi
+perangkat lunak, browser, dan konfigurasi eksekusi \citep{vegas2015,sjoberg2022}.
+
+Definisi masing-masing variabel beserta keterangannya disajikan pada
+Tabel~\ref{tab:variabel}. Variabel dependen dipilih dengan mengacu pada penelitian
+terdahulu yang mengevaluasi RTS menggunakan dimensi pengurangan test, waktu eksekusi, dan
+kemampuan deteksi fault \citep{rothermel1998,frankl2003,shi2019}.
+
+\begin{table}[H]
+  \centering
+  \caption{Definisi variabel penelitian}
+  \label{tab:variabel}
+  \small
+  \begin{tabularx}{\textwidth}{|l|p{3.2cm}|X|}
+    \hline
+    \textbf{Jenis} & \textbf{Variabel} & \textbf{Keterangan} \\
+    \hline
+    Independen & Strategi eksekusi pengujian & Full regression testing (baseline) dan selective testing berbasis TIA (perlakuan) \\
+    \hline
+    Dependen & Jumlah test dieksekusi & Banyaknya automated E2E test yang dijalankan pada setiap strategi \\
+    \hline
+    Dependen & Waktu eksekusi & Durasi eksekusi automated E2E test pada setiap strategi \\
+    \hline
+    Dependen & Kemampuan deteksi kegagalan & Kemampuan selected suite mempertahankan test yang mendeteksi kegagalan \\
+    \hline
+    Terkontrol & Lingkungan eksekusi & Perangkat keras, sistem operasi, versi perangkat lunak, browser, dan konfigurasi Playwright \\
+    \hline
+    Terkontrol & Revisi kode & Revisi baseline yang sama untuk kedua strategi pada setiap skenario \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+\section{Baseline Automated E2E Testing}
+
+Baseline penelitian adalah automated E2E test yang telah tersedia pada objek penelitian.
+Baseline ini terdiri atas 15 file spesifikasi (\emph{spec}) yang tersebar pada 15 folder
+bernomor, dengan total 95 test case. Setiap file spec menguji satu area fungsional
+aplikasi, dimulai dari langkah-langkah wizard pembuatan invoice, kemudian area lintas
+langkah seperti pratinjau, PDF, penyimpanan, ekspor-impor, email, bahasa, dan SEO, serta
+satu file yang menguji alur penuh pembuatan invoice. Berdasarkan jenis skenarionya, baseline
+terdiri atas 51 test positif, 22 test negatif, dan 22 test batas (\emph{edge/boundary}).
+
+Automated E2E test tersebut telah direfaktor menggunakan pola \emph{Page Object Model} (POM)
+sehingga logika interaksi halaman terpisah dari logika pengujian. Refaktorisasi menghasilkan
+16 page object pada direktori \texttt{e2e/pages}, sedangkan data uji dan utilitas pendukung
+ditempatkan pada direktori \texttt{e2e/data} dan \texttt{e2e/support}. Page object
+didaftarkan sebagai \emph{fixture} pada berkas \texttt{e2e/support/test.ts}, sehingga setiap
+file spec menggunakan page object yang relevan melalui \emph{fixture} tersebut. Refaktorisasi
+tidak mengubah cakupan maupun perilaku pengujian.
+
+Rincian baseline automated E2E test per folder dan per file spec beserta cakupan
+pengujiannya disajikan pada Tabel~\ref{tab:baseline}. Pada konfigurasi Playwright yang
+digunakan, pengujian dijalankan pada satu proyek, yaitu \emph{desktop} dengan viewport
+1440$\times$900, satu \emph{worker}, dan tanpa pengulangan eksekusi pada lingkungan lokal.
+Dengan demikian, jumlah test case pada tabel menyatakan jumlah eksekusi test pada satu kali
+menjalankan full regression testing, sehingga $N_{full} = 95$.
+
+{\small
+\hyphenpenalty=50
+\exhyphenpenalty=50
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{|>{\RaggedRight\arraybackslash}p{3.3cm}|p{4.6cm}|>{\centering\arraybackslash}p{1.4cm}|>{\RaggedRight\arraybackslash}p{3.7cm}|}
+  \caption{Inventaris baseline automated E2E test}
+  \label{tab:baseline} \\
+  \hline
+  \textbf{Folder} & \textbf{File spec} & \textbf{Jumlah test} & \textbf{Cakupan pengujian} \\
+  \hline
+  \endfirsthead
+  \hline
+  \textbf{Folder} & \textbf{File spec} & \textbf{Jumlah test} & \textbf{Cakupan pengujian} \\
+  \hline
+  \endhead
+  00-navigasi-wizard & navigasi-wizard.spec.ts & 3 & Navigasi antar langkah wizard dan \emph{deep link} ke langkah tertentu \\
+  \hline
+  01-pengirim-penerima & pengirim-penerima.spec.ts & 7 & Data pengirim dan penerima, validasi email, serta \emph{custom input} \\
+  \hline
+  02-detail-invoice & detail-invoice.spec.ts & 5 & Nomor invoice, unggah logo, dan pemilihan tanggal \\
+  \hline
+  03-item & item.spec.ts & 8 & Penambahan, penghapusan, dan validasi item beserta total baris \\
+  \hline
+  04-pembayaran & pembayaran.spec.ts & 6 & Data pembayaran dan validasi setiap \emph{field} \\
+  \hline
+  05-ringkasan & ringkasan.spec.ts & 8 & Syarat pembayaran, pajak, dan tanda tangan \\
+  \hline
+  06-pratinjau & pratinjau.spec.ts & 6 & Pratinjau langsung dan navigasi dari pratinjau ke \emph{field} terkait \\
+  \hline
+  07-pdf & pdf.spec.ts & 6 & Pembuatan, pengunduhan, dan penampilan PDF \\
+  \hline
+  08-invoice-tersimpan & invoice-tersimpan.spec.ts & 6 & Penyimpanan, pemuatan kembali, dan penghapusan invoice \\
+  \hline
+  09-ekspor-impor & ekspor-impor.spec.ts & 7 & Ekspor JSON/CSV/XML dan impor berkas JSON \\
+  \hline
+  10-email & email.spec.ts & 5 & Modal pengiriman email dan validasi alamat \\
+  \hline
+  11-bahasa & bahasa.spec.ts & 7 & Pergantian bahasa, perutean \emph{locale}, dan tata letak RTL \\
+  \hline
+  12-penyimpanan & penyimpanan.spec.ts & 7 & Draft, penyimpanan otomatis, dan reset \\
+  \hline
+  13-beranda-seo & beranda-seo.spec.ts & 9 & Beranda, halaman panduan, dan metadata SEO \\
+  \hline
+  14-alur-penuh & alur-penuh.spec.ts & 5 & Alur penuh pengisian invoice hingga PDF dan penyimpanan \\
+  \hline
+  \multicolumn{2}{|r|}{\textbf{Total}} & \textbf{95} & \\
+  \hline
+\end{longtable}
+}
+
+Full regression testing dijalankan dengan mengeksekusi seluruh test pada baseline
+menggunakan Playwright. Hasil eksekusi direkam, termasuk status lulus atau gagal setiap
+test dan waktu eksekusi keseluruhan. Kondisi awal yang digunakan adalah revisi baseline
+yang berada pada kondisi lulus seluruhnya (\emph{green baseline}) agar setiap kegagalan
+yang muncul pada tahap eksperimen dapat dikaitkan dengan perubahan yang diterapkan.
+
+\section{Mekanisme Test Impact Analysis}
+
+Mekanisme TIA pada penelitian ini bertujuan menghasilkan subset automated E2E test yang
+relevan terhadap perubahan source code. Mekanisme meliputi deteksi perubahan source code,
+pembentukan dependency graph, reverse dependency analysis untuk memperoleh affected modules,
+pemetaan modul ke automated E2E test, serta penentuan selected test suite melalui aturan
+seleksi. Gambaran arsitektur mekanisme TIA ditunjukkan pada Gambar~\ref{fig:arsitektur-tia}.
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[
+    node distance=5mm,
+    stage/.style={rectangle, rounded corners, draw=black!70, fill=blue!5,
+      text width=6.9cm, align=center, minimum height=8mm, font=\small},
+    dec/.style={diamond, aspect=2.2, draw=black!70, fill=yellow!12,
+      align=center, font=\footnotesize, inner sep=1pt},
+    art/.style={rectangle, draw=black!70, dashed, fill=orange!10,
+      text width=3.1cm, align=center, minimum height=8mm, font=\footnotesize},
+    branch/.style={rectangle, rounded corners, draw=black!70, fill=green!8,
+      text width=4.6cm, align=center, minimum height=9mm, font=\footnotesize},
+    arrow/.style={-{Stealth[length=2.5mm]}, thick, draw=black!70}
+  ]
+    \node[stage] (s1) {1. Penerapan perubahan terkontrol pada source code Invoify};
+    \node[stage, below=of s1] (s2) {2. Deteksi perubahan dengan \texttt{git diff} (changed files)};
+    \node[stage, below=of s2] (s3) {3. Analisis dependency statis dengan dependency-cruiser};
+    \node[stage, below=of s3] (s4) {4. Reverse dependency analysis terhadap file yang berubah};
+    \node[dec, below=7mm of s4] (d1) {File berubah cocok\\pola pemetaan?};
+    \node[branch, below left=8mm and -8mm of d1] (b1) {relatedTests pola tersebut langsung};
+    \node[branch, below right=8mm and -8mm of d1] (b2) {relatedTests dari seluruh affected modules};
+    \node[stage, below=26mm of d1] (s6) {5. Penggabungan selected suite dan eksekusi dengan Playwright};
+    \node[art, right=5mm of s3] (a1) {dep-graph.json};
+    \node[art, right=5mm of d1] (a2) {tia-mapping.json};
+    \draw[arrow] (s1) -- (s2);
+    \draw[arrow] (s2) -- (s3);
+    \draw[arrow] (s3) -- (s4);
+    \draw[arrow] (s4) -- (d1);
+    \draw[arrow] (d1) -- node[left, font=\scriptsize] {ya} (b1);
+    \draw[arrow] (d1) -- node[right, font=\scriptsize] {tidak} (b2);
+    \draw[arrow] (b1) |- (s6);
+    \draw[arrow] (b2) |- (s6);
+    \draw[arrow] (s3) -- (a1);
+    \draw[arrow] (a1) -- (s4);
+    \draw[arrow] (a2) -- (d1);
+  \end{tikzpicture}
+  \caption{Arsitektur mekanisme Test Impact Analysis berbasis dependency dan pemetaan modul ke test}
+  \label{fig:arsitektur-tia}
+\end{figure}
+
+Gambar~\ref{fig:arsitektur-tia} menunjukkan mekanisme TIA secara rinci. Proses dimulai
+dengan menerapkan perubahan terkontrol pada source code, lalu mendeteksi file yang berubah
+menggunakan \texttt{git diff}. dependency-cruiser menganalisis dependency statis dan
+menghasilkan \texttt{dep-graph.json}, yang dipakai untuk menelusuri mundur seluruh modul
+yang bergantung pada file yang berubah (affected modules). Pada tahap berikutnya, mekanisme
+memeriksa apakah file yang berubah cocok dengan salah satu pola pada
+\texttt{tia-mapping.json}. Apabila cocok, file spec yang terdaftar pada pola tersebut
+digunakan secara langsung; apabila tidak, file spec diperoleh dari seluruh affected modules
+yang cocok dengan pola pemetaan. Hasil kedua jalur digabungkan, dideduplikasi, dan
+dieksekusi dengan Playwright. Aturan seleksi beserta mekanisme fallback dijelaskan pada
+Bagian~\ref{sec:aturan-seleksi}.
+
+\subsection{Deteksi Perubahan Source Code}
+
+Perubahan source code yang akan dianalisis diidentifikasi menggunakan Git. Setiap skenario
+perubahan terkontrol diterapkan pada file source code, kemudian selisih antara revisi
+baseline dan revisi yang telah diubah diperoleh melalui perintah \texttt{git diff}
+\citep{git}. Perintah tersebut menghasilkan daftar file yang berubah (\emph{changed files})
+yang menjadi titik awal analisis. Penggunaan Git memastikan perubahan dapat dilacak,
+direproduksi, dan dikembalikan ke kondisi baseline setelah skenario selesai dijalankan.
+
+Mekanisme seleksi diimplementasikan dalam sebuah skrip bernama \texttt{mini-tia.ps1} yang
+menjalankan seluruh tahapan seleksi: membaca daftar file yang berubah, menyegarkan
+dependency graph, melakukan reverse dependency analysis, mencocokkan pola pemetaan, dan
+memanggil Playwright pada file spec yang terpilih. Skrip tersebut juga mencatat peringatan
+apabila input analisis tidak lengkap dan menjalankan fallback konservatif sesuai aturan pada
+Bagian~\ref{sec:aturan-seleksi}. Dengan demikian, mekanisme yang dievaluasi bukan simulasi,
+melainkan implementasi yang benar-benar digunakan pada eksperimen, sehingga hasil seleksi
+dapat direproduksi dari revisi kode, berkas \texttt{dep-graph.json}, dan berkas
+\texttt{tia-mapping.json} yang sama.
+
+\subsection{Pembentukan Dependency Graph}
+
+Dependency graph merepresentasikan hubungan ketergantungan antar file atau modul pada
+source code aplikasi. Dependency graph dimodelkan sebagai graf berarah
+$G = (V, E)$, dengan $V$ menyatakan himpunan modul (file source code) dan $E$ menyatakan
+himpunan sisi berarah. Sisi dari modul $u$ menuju modul $v$ menyatakan bahwa modul $u$
+bergantung pada modul $v$, misalnya karena modul $u$ mengimpor modul $v$
+\citep{peng2022}.
+
+Pada penelitian ini, dependency graph dibentuk secara statis menggunakan dependency-cruiser.
+dependency-cruiser menganalisis pernyataan \emph{import} dan \emph{export} pada source code
+TypeScript dan menghasilkan dependency graph dalam format JSON, yaitu
+\texttt{dep-graph.json} \citep{depcruiser}. Setiap modul pada \texttt{dep-graph.json}
+memiliki daftar dependency yang telah diresolusi ke file nyata, sehingga dapat digunakan
+untuk menelusuri hubungan antar file. Pada revisi baseline, graph yang terbentuk memuat 209
+modul dan 655 sisi, dengan seluruh sisi berhasil diresolusi. Dari jumlah tersebut, 151 modul
+merupakan source code aplikasi (\texttt{app}, \texttt{components}, \texttt{contexts},
+\texttt{hooks}, \texttt{i18n}, \texttt{lib}, dan \texttt{services}), sedangkan sisanya
+merupakan modul \emph{third-party} dari \texttt{node\_modules}, aset publik, dan modul bawaan
+Node.js. Modul \emph{third-party} dan aset tidak menjadi sasaran perubahan terkontrol,
+sehingga analisis dampak difokuskan pada 151 modul source code aplikasi.
+
+Dependency graph dibentuk pada revisi baseline dan disegarkan setiap kali skenario
+perubahan dijalankan. Penyegaran ini penting karena perubahan terkontrol dapat menambah atau
+menghapus \emph{import}, sehingga graph yang tidak diperbarui berpotensi menghasilkan
+affected modules yang tidak sesuai dengan revisi yang sedang diuji.
+
+\subsection{Reverse Dependency Analysis}
+
+Reverse dependency analysis digunakan untuk menentukan modul mana yang berpotensi
+terdampak ketika sebuah modul mengalami perubahan. Apabila modul $u$ bergantung pada modul
+$v$, maka perubahan pada modul $v$ berpotensi memengaruhi modul $u$. Dengan demikian,
+analisis dilakukan dengan menelusuri modul-modul yang bergantung pada file yang berubah
+(\emph{dependent modules}), bukan modul yang menjadi dependency dari file tersebut.
+
+Penelusuran dilakukan secara transitif. Titik awal penelusuran adalah himpunan file yang
+berubah yang diperoleh dari tahap deteksi perubahan (\texttt{git diff}). Selanjutnya,
+seluruh modul yang bergantung secara langsung pada file tersebut
+ditambahkan ke himpunan \emph{affected modules}. Proses ini diulang pada modul-modul yang
+baru ditemukan hingga tidak ada lagi modul yang bergantung yang belum ditelusuri. Hasil
+akhir adalah himpunan affected modules yang mencakup dampak langsung dan dampak transitif
+\citep{peng2022,elsner2022}. Ilustrasi dependency graph dan penelusuran reverse dependency
+ditunjukkan pada Gambar~\ref{fig:reverse-dep}.
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[
+    node distance=9mm and 12mm,
+    mod/.style={rectangle, rounded corners, draw=black!70, align=center,
+      font=\footnotesize, minimum height=9mm, text width=3.6cm},
+    changed/.style={mod, fill=red!20, draw=red!70, thick},
+    direct/.style={mod, fill=orange!25, draw=orange!80},
+    indirect/.style={mod, fill=yellow!30, draw=yellow!80},
+    dep/.style={-{Stealth[length=2.5mm]}, thick, draw=black!70}
+  ]
+    \node[changed] (b) {invoiceTheme.ts\\\textbf{(file berubah)}};
+    \node[direct, above=of b] (a) {TemplateGallery.tsx\\\textbf{(dependent langsung)}};
+    \node[indirect, above=of a] (c) {index.ts\\\textbf{(barrel, transitif)}};
+    \node[indirect, left=18mm of c] (d) {page.tsx\\\textbf{(halaman, transitif)}};
+    \draw[dep] (a) -- (b) node[midway, right, font=\scriptsize] {depends on};
+    \draw[dep] (c) -- (a);
+    \draw[dep] (d) -- (c);
+  \end{tikzpicture}
+  \caption{Ilustrasi dependency graph dan reverse dependency analysis secara transitif}
+  \label{fig:reverse-dep}
+\end{figure}
+
+Gambar~\ref{fig:reverse-dep} menggambarkan penelusuran reverse dependency secara transitif.
+File \texttt{invoiceTheme.ts} (node merah) adalah file yang berubah. Modul
+\texttt{TemplateGallery.tsx} (node oranye) bergantung langsung pada file tersebut sehingga
+masuk sebagai affected module, sedangkan \texttt{index.ts} dan \texttt{page.tsx} (node
+kuning) terdampak secara transitif. Contoh tersebut sekaligus memperlihatkan peran berkas
+\emph{barrel} \texttt{app/components/index.ts} yang menghubungkan komponen ke halaman
+aplikasi, sehingga penelusuran transitif dapat mencakup modul yang jauh dari file yang
+berubah. Panah bertanda ``depends on'' menegaskan bahwa penelusuran dilakukan dari modul yang
+bergantung menuju dependency-nya, bukan sebaliknya.
+
+\section{Pemetaan Modul Source Code ke Automated E2E Test}
+\label{sec:pemetaan}
+
+Dependency graph hanya menghubungkan source code dengan source code. Automated E2E test
+menguji aplikasi melalui antarmuka dan tidak mengimpor modul aplikasi, sehingga tidak
+terdapat tautan statis antara file spec dan modul source code yang diuji. Ketiadaan tautan
+tersebut bukan detail teknis semata: tanpa pemetaan, affected modules yang dihasilkan oleh
+reverse dependency analysis tidak dapat diterjemahkan menjadi test yang harus dijalankan.
+Pemetaan karena itu merupakan komponen metode yang menentukan hasil seleksi, dan
+diperlakukan sebagai artefak yang dideklarasikan, dibekukan, serta divalidasi
+\citep{white2020}.
+
+\subsection{Struktur dan Skema Pemetaan}
+
+Pemetaan disimpan pada berkas \texttt{tia-mapping.json} dalam bentuk larik
+\texttt{mappings}. Setiap entri memuat dua atribut, yaitu \texttt{sourcePathPattern} berupa
+ekspresi reguler terhadap path modul relatif terhadap \emph{root} repositori, dan
+\texttt{relatedTests} berupa daftar path file spec yang terkait. Pencocokan dilakukan
+terhadap path modul menggunakan ekspresi reguler tanpa membedakan huruf besar dan kecil.
+Apabila lebih dari satu pola cocok untuk satu file, entri yang lebih dahulu muncul pada
+berkas digunakan; karena itu entri disusun dari pola paling spesifik menuju pola paling
+umum.
+
+Pada revisi baseline, pemetaan terdiri atas 12 pola. Pola-pola tersebut mencakup 72 dari
+151 modul source code aplikasi dan menjangkau seluruh 15 file spec. Ringkasan pola,
+jumlah modul yang dicakup, dan jumlah file spec sasaran disajikan pada
+Tabel~\ref{tab:pemetaan}. Bentuk lengkap berkas pemetaan dilampirkan pada laporan agar
+hasil seleksi dapat direproduksi.
+
+\begin{table}[H]
+  \centering
+  \caption{Ringkasan pola pemetaan modul source code ke file spec}
+  \label{tab:pemetaan}
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{|>{\centering\arraybackslash}p{0.8cm}|>{\RaggedRight\arraybackslash}p{6.9cm}|>{\centering\arraybackslash}p{1.2cm}|>{\centering\arraybackslash}p{1.2cm}|>{\centering\arraybackslash}p{1.8cm}|}
+    \hline
+    \textbf{No} & \textbf{Kelompok modul (contoh path)} & \textbf{Modul} & \textbf{Spec} & \textbf{Contoh} \\
+    \hline
+    1 & \texttt{app/components/}\allowbreak\texttt{templates/}\allowbreak\texttt{invoice-pdf/} & 19 & 3 & 07 \\
+    \hline
+    2 & \texttt{app/components/invoice/}\allowbreak\texttt{form/}\allowbreak\texttt{TemplateGallery.tsx} & 1 & 2 & 02 \\
+    \hline
+    3 & \texttt{services/invoice/} dan \texttt{app/api/invoice/} & 11 & 3 & 10 \\
+    \hline
+    4 & \texttt{lib/server/} & 2 & 9 & 01 \\
+    \hline
+    5 & \texttt{contexts/} (Invoice, Wizard, Translation) dan \texttt{lib/wizardSteps.ts} & 4 & 8 & 00 \\
+    \hline
+    6 & \texttt{BillFromSection}, \texttt{BillToSection}, dan \texttt{FormCustomInput} & 3 & 2 & 01 \\
+    \hline
+    7 & \texttt{app/components/invoice/}\allowbreak\texttt{form/wizard/}\allowbreak\texttt{WizardNavigation.tsx} & 1 & 8 & 00 \\
+    \hline
+    8 & \texttt{actions/} (FinalPdf, PdfViewer, LivePreview) dan \texttt{layout/}\allowbreak\texttt{MobileActionBar} & 6 & 5 & 06 \\
+    \hline
+    9 & \texttt{modals/} (email, export, loader, saved list, signature) & 5 & 4 & 08 \\
+    \hline
+    10 & \texttt{LanguageSelector.tsx} dan \texttt{i18n/} & 6 & 2 & 11 \\
+    \hline
+    11 & \texttt{lib/(seo, fonts)}, \texttt{app/(sitemap, robots, manifest)}, \texttt{layout/} & 12 & 2 & 13 \\
+    \hline
+    12 & \texttt{lib/(secureStore, partyStore, invoiceNumber)} dan \texttt{PartyPicker.tsx} & 4 & 4 & 12 \\
+    \hline
+    \multicolumn{2}{|r|}{\textbf{Total modul unik}} & \textbf{72} & \textbf{15} & \\
+    \hline
+  \end{tabular}
+\end{table}
+
+Keterangan: kolom \emph{Contoh} menyatakan nomor folder file spec yang tercantum pada
+Tabel~\ref{tab:baseline}. Jumlah modul pada kolom ketiga dapat tumpang tindih antar pola,
+sehingga total modul unik lebih kecil daripada penjumlahan seluruh baris.
+
+\subsection{Prosedur Konstruksi Pemetaan}
+
+Pemetaan disusun melalui prosedur berikut agar dapat direplikasi dan ditinjau ulang.
 
 \begin{enumerate}
-    \item \textbf{Tahap 1:} Lorem ipsum dolor sit amet, consectetur adipiscing elit.
-    \item \textbf{Tahap 2:} Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
-    \item \textbf{Tahap 3:} Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris.
-    \item \textbf{Tahap 4:} Duis aute irure dolor in reprehenderit in voluptate velit esse.
-    \item \textbf{Tahap 5:} Excepteur sint occaecat cupidatat non proident.
+  \item Menginventarisasi seluruh file spec pada baseline beserta page object yang
+        digunakan oleh masing-masing file spec melalui \emph{fixture} pada
+        \texttt{e2e/support/test.ts}.
+  \item Mengidentifikasi permukaan antarmuka yang diuji oleh setiap page object, meliputi
+        rute atau langkah wizard, komponen yang diakses melalui \emph{locator}, serta
+        perilaku yang diverifikasi oleh asersi.
+  \item Menelusuri permukaan antarmuka tersebut ke modul source code, misalnya rute ke
+        berkas \texttt{page.tsx} dan \texttt{layout.tsx}, komponen yang diakses ke path
+        komponen, serta perilaku penyimpanan atau validasi ke \emph{context}, \emph{hook},
+        \emph{service}, atau \emph{route handler} terkait.
+  \item Mengelompokkan modul yang memiliki himpunan file spec sasaran identik menjadi satu
+        pola, sehingga jumlah pola tetap ringkas dan tidak terjadi duplikasi entri.
+  \item Menuliskan setiap kelompok sebagai pola path dan mendaftarkan file spec sasaran pada
+        atribut \texttt{relatedTests}.
+  \item Memverifikasi secara programatik bahwa setiap pola cocok dengan paling sedikit satu
+        modul pada \texttt{dep-graph.json} dan bahwa setiap file spec pada
+        \texttt{relatedTests} benar-benar ada pada baseline.
 \end{enumerate}
 
-\section{Perancangan Sistem}
+Prosedur tersebut menunjukkan bahwa tautan antara test dan modul tidak dapat dibaca langsung
+dari kode, karena file spec hanya mengimpor page object dan utilitas pengujian. Tautan
+dibangun dari bukti antarmuka, sehingga pemetaan bersifat manual dan memerlukan validasi
+sebagaimana dijelaskan pada Bagian~\ref{sec:validasi-pemetaan}. Sifat manual ini sejalan
+dengan temuan \citet{white2020} bahwa tautan test-to-code yang dibangun manual rentan
+terhadap kesalahan dan memerlukan mekanisme pemeriksaan.
 
-\subsection{Arsitektur Umum}
+\subsection{Kriteria Kelengkapan}
 
-% TODO: Jelaskan komponen-komponen utama sistem yang dirancang.
-% Sertakan diagram arsitektur jika ada.
-
-Arsitektur sistem yang dirancang terdiri dari beberapa komponen utama:
-
-\begin{itemize}
-    \item \textbf{Komponen A:} Lorem ipsum dolor sit amet, consectetur adipiscing elit.
-    \item \textbf{Komponen B:} Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
-    \item \textbf{Komponen C:} Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris.
-\end{itemize}
-
-% TODO: Ganti dengan diagram arsitektur sistem Anda.
-% \begin{figure}[H]
-%   \centering
-%   \includegraphics[width=0.9\textwidth]{figures/arsitektur-sistem}
-%   \caption{Diagram Arsitektur Sistem}
-%   \label{fig:arsitektur}
-% \end{figure}
-
-\subsection{Bagan Alir Metodologi}
-
-% TODO: Tambahkan bagan alir (flowchart) metodologi penelitian.
-
-% TODO: Ganti dengan bagan alir metodologi Anda.
-% \begin{figure}[H]
-%   \centering
-%   \includegraphics[width=0.8\textwidth]{figures/bagan-alir}
-%   \caption{Bagan Alir Metodologi Penelitian}
-%   \label{fig:bagan-alir}
-% \end{figure}
-
-\section{Lingkungan Pengembangan}
-
-% TODO: Jelaskan spesifikasi perangkat keras dan lunak yang digunakan.
-
-Lingkungan pengembangan yang digunakan dalam penelitian ini adalah:
-
-\begin{itemize}
-    \item \textbf{Sistem Operasi:} Lorem ipsum dolor sit amet.
-    \item \textbf{Perangkat Lunak:} Sed do eiusmod tempor incididunt.
-    \item \textbf{Perangkat Keras:} Ut enim ad minim veniam.
-\end{itemize}
-
-\section{Metode Pengujian}
-
-% TODO: Jelaskan metode pengujian yang akan digunakan.
-
-Pengujian dilakukan dengan beberapa pendekatan:
+Kelengkapan pemetaan dinilai dengan tiga kriteria yang dapat diperiksa secara programatik.
 
 \begin{enumerate}
-    \item \textbf{Pengujian Fungsional:} Lorem ipsum dolor sit amet.
-    \item \textbf{Pengujian Non-Fungsional:} Sed do eiusmod tempor incididunt.
-    \item \textbf{Pengujian Lainnya:} Ut enim ad minim veniam.
+  \item \textbf{Cakupan test.} Setiap file spec pada baseline menjadi sasaran paling sedikit
+        satu pola. Pada baseline, kriteria ini terpenuhi untuk 15 dari 15 file spec.
+  \item \textbf{Cakupan modul.} Setiap modul source code aplikasi termasuk salah satu dari
+        dua kategori, yaitu tercakup oleh paling sedikit satu pola (72 modul), atau terdaftar
+        sebagai modul tanpa pola pemetaan (79 modul). Daftar modul pada kategori kedua
+        dilampirkan agar batas cakupan pemetaan dapat diperiksa.
+  \item \textbf{Konsistensi rujukan.} Tidak terdapat pola yang menunjuk file spec di luar
+        baseline dan tidak terdapat pola yang tidak cocok dengan modul mana pun.
 \end{enumerate}
+
+Kriteria kedua menjelaskan konsekuensi penting dari desain ini. Modul yang tidak memiliki
+pola pemetaan tetap dapat terpilih melalui penelusuran reverse dependency, tetapi apabila
+penelusuran tersebut tidak menghasilkan file spec yang terpetakan, mekanisme kembali ke full
+regression testing sesuai aturan fallback. Dengan demikian, perubahan pada modul tanpa pola
+cenderung menghasilkan pengurangan test yang kecil atau bahkan nol, dan kondisi tersebut
+merupakan bagian dari karakteristik pendekatan yang diukur, bukan kegagalan yang
+disembunyikan.
+
+\subsection{Validasi Pemetaan}
+\label{sec:validasi-pemetaan}
+
+Validasi dilakukan melalui tiga lapis pemeriksaan. Lapis pertama adalah pemeriksaan
+programatik yang mencakup validitas struktur berkas, keberadaan setiap file spec sasaran,
+serta keterpenuhan kriteria kelengkapan pada Bagian~\ref{sec:pemetaan}. Lapis kedua adalah
+telusur bukti, yaitu setiap pola memiliki catatan bukti berupa file spec, page object, dan
+permukaan antarmuka yang menjadi dasar penautan, sehingga keputusan pemetaan dapat ditinjau
+oleh pihak lain. Lapis ketiga adalah uji fungsional terbatas pada sampel pola, yaitu
+menyisipkan gangguan fungsional pada modul yang dipetakan dan memastikan file spec sasaran
+benar-benar mendeteksi gangguan tersebut. Apabila file spec di luar pemetaan juga gagal,
+pemetaan pada pola terkait ditinjau ulang.
+
+Validasi tersebut dijalankan pada revisi terpisah dan tidak menggunakan data skenario
+evaluasi. Pemisahan ini penting untuk menghindari penalaran sirkular, yaitu memakai hasil
+seleksi untuk membenarkan pemetaan yang menghasilkan seleksi tersebut. Pemetaan dibekukan
+sebelum eksperimen dimulai, dan setiap perubahan pemetaan dicatat beserta alasannya.
+
+Gambar~\ref{fig:mapping} mengilustrasikan pemetaan sebuah modul ke file spec. Modul
+\texttt{TemplateGallery.tsx} pada direktori \texttt{app/components/invoice/form/} dicocokkan
+dengan pola pemetaan yang berlaku dan dipetakan ke dua file spec, yaitu
+\texttt{02-detail-invoice} dan \texttt{06-pratinjau}, yang selanjutnya menjadi kandidat test
+untuk dieksekusi.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{0.94\textwidth}{!}{%
+  \begin{tikzpicture}[
+    node distance=10mm and 12mm,
+    item/.style={rectangle, draw=black!70, fill=blue!5, align=center,
+      font=\scriptsize, minimum height=12mm, text width=3.6cm},
+    map/.style={rectangle, draw=black!70, fill=green!10, align=center,
+      font=\scriptsize, minimum height=12mm, text width=3.3cm},
+    arrow/.style={-{Stealth[length=2.5mm]}, thick, draw=black!70}
+  ]
+    \node[item] (mod) {\texttt{app/components/}\\\texttt{invoice/form/}\\\texttt{TemplateGallery}\\\texttt{.tsx}\\\textbf{(modul terpetakan)}};
+    \node[map, right=12mm of mod] (map) {pola cocok:\\\texttt{TemplateGallery}\\\texttt{.tsx}};
+    \node[item, right=12mm of map] (s1) {\texttt{02-detail-invoice/}\\\texttt{detail-invoice}\\\texttt{.spec.ts}};
+    \node[item, below=8mm of s1] (s2) {\texttt{06-pratinjau/}\\\texttt{pratinjau.spec.ts}};
+    \draw[arrow] (mod) -- (map);
+    \draw[arrow] (map) -- (s1);
+    \draw[arrow] (map) -- (s2);
+  \end{tikzpicture}}
+  \caption{Ilustrasi pemetaan modul source code ke file spec automated E2E test}
+  \label{fig:mapping}
+\end{figure}
+
+\section{Aturan Seleksi Test dan Regression Test Selection}
+\label{sec:aturan-seleksi}
+
+\subsection{Aturan Prioritas}
+
+Seleksi test dilakukan dengan aturan yang menggabungkan hasil pemetaan langsung dan hasil
+analisis dependency. Aturan tersebut ditetapkan sebagai berikut.
+
+\begin{enumerate}
+  \item Apabila sebuah file yang berubah cocok dengan salah satu pola pemetaan, file spec
+        pada \texttt{relatedTests} pola tersebut digunakan secara langsung, tanpa menunggu
+        hasil penelusuran dependency.
+  \item Apabila file yang berubah tidak cocok dengan pola mana pun, reverse dependency
+        analysis dijalankan dan seluruh file spec yang terpetakan dari affected modules
+        digabungkan.
+  \item Apabila file yang berubah merupakan file spec itu sendiri, file spec tersebut selalu
+        dimasukkan ke selected suite.
+  \item Seluruh file spec hasil aturan 1 sampai 3 digabungkan dan dideduplikasi, sehingga
+        setiap file spec dihitung satu kali.
+\end{enumerate}
+
+Aturan pertama ditetapkan berdasarkan karakteristik dependency pada aplikasi web modern.
+Komponen aplikasi umumnya diekspor melalui berkas \emph{barrel} dan diimpor oleh komponen
+lain secara berlapis, sehingga penelusuran transitif dari satu modul dapat mencapai hampir
+seluruh aplikasi. Sebagai gambaran, perubahan pada
+berkas \texttt{app/components/}\allowbreak\texttt{invoice/form/}\allowbreak\texttt{sections/Items.tsx}
+menghasilkan 40 affected modules dan,
+melalui penelusuran dependency, memilih seluruh 15 file spec atau setara dengan 0\%
+pengurangan test. Pola pemetaan langsung menghubungkan modul tersebut ke file spec yang
+menguji permukaan antarmukanya, sehingga seleksi tetap terarah. Perilaku
+\emph{over-approximation} pada penelusuran transitif merupakan konsekuensi yang telah dikenal
+pada RTS \citep{rothermel1996,gligoric2015}.
+
+\subsection{Fallback Konservatif}
+
+Mekanisme menerapkan fallback konservatif dengan menjalankan seluruh test suite apabila
+terdapat kondisi berikut.
+
+\begin{enumerate}
+  \item Tidak terdapat file yang berubah pada revisi yang diuji.
+  \item Pembentukan dependency graph gagal, sehingga affected modules tidak dapat ditentukan.
+  \item File source yang berubah tidak ditemukan pada \texttt{dep-graph.json}, atau file spec
+        yang terdaftar pada pola pemetaan tidak ditemukan pada repositori.
+  \item Terdapat perubahan pada file source, tetapi tidak ada file spec yang terpilih.
+\end{enumerate}
+
+Apabila file yang berubah tidak memerlukan pengujian E2E, misalnya berkas dokumentasi atau
+konfigurasi, mekanisme tidak menjalankan test dan kondisi tersebut dicatat berbeda dari
+fallback. Setiap kejadian fallback dicatat pada saat eksperimen agar dapat dibedakan dari
+seleksi yang berhasil. Fallback diarahkan pada full regression testing karena tujuan utama
+RTS adalah menjaga agar tidak ada test relevan yang terlewat, sehingga kesalahan akibat
+analisis yang tidak lengkap lebih baik diserap sebagai tambahan biaya eksekusi
+\citep{rothermel1996,frankl2003}.
+
+\subsection{Pembentukan Selected Test Suite}
+
+Selected test suite direpresentasikan sebagai himpunan unik path file spec yang kemudian
+dieksekusi menggunakan Playwright. Karena seleksi dilakukan pada granularitas file spec,
+jumlah test yang dieksekusi pada selective testing sama dengan jumlah test case pada file
+spec yang terpilih, sedangkan full regression testing mengeksekusi seluruh 95 test case pada
+baseline. Granularitas ini menjadi batas atas ketepatan seleksi yang dapat dicapai: mekanisme
+tidak memilih test case individual di dalam sebuah file spec, sehingga file spec yang
+terpilih selalu menyumbangkan seluruh test case-nya. Konsekuensi tersebut dinyatakan sebagai
+keterbatasan pada Bagian~\ref{sec:validitas}.
+
+Pendekatan ini mengikuti prinsip RTS yang bertujuan memilih test yang relevan terhadap
+perubahan kode \citep{rothermel1996,rothermel1998,shi2019}.
+
+\section{Skenario Perubahan Terkontrol}
+
+Perubahan source code pada penelitian ini diberikan melalui skenario perubahan terkontrol.
+Setiap skenario menerapkan perubahan pada file source code yang telah ditentukan, kemudian
+file yang berubah diidentifikasi melalui \texttt{git diff} sehingga dampak perubahan dapat
+diamati secara terkontrol dan eksperimen dapat direproduksi. Skenario perubahan dibedakan
+menjadi tiga kategori berdasarkan hasil seleksi yang diharapkan.
+
+Kategori pertama adalah \emph{dampak sempit}, yaitu perubahan pada modul yang terpetakan
+secara langsung ke sebagian kecil file spec sehingga selected suite jauh lebih kecil daripada
+baseline. Kategori kedua adalah \emph{dampak luas}, yaitu perubahan pada modul yang digunakan
+bersama oleh banyak modul atau tidak memiliki pola pemetaan spesifik, sehingga affected
+modules berjumlah besar dan selected suite mendekati seluruh baseline. Kategori ketiga adalah
+\emph{perubahan pemicu kegagalan} (\emph{fault-inducing}), yaitu perubahan yang sengaja
+dibuat agar menimbulkan kegagalan fungsional yang seharusnya dapat dideteksi oleh automated
+E2E test \citep{jia2011,frankl2003}.
+
+Kategori ditentukan berdasarkan hasil seleksi, bukan semata-mata berdasarkan jumlah modul
+yang bergantung pada file yang berubah. Kedua ukuran tersebut dapat berbeda karena aturan
+prioritas pada Bagian~\ref{sec:aturan-seleksi}: sebuah modul dapat memiliki banyak dependent
+tetapi tetap dipetakan langsung ke sedikit file spec. Sebagai contoh, perubahan pada
+\texttt{invoiceTheme.ts} menghasilkan 66 affected modules, tetapi pola pemetaan langsungnya
+hanya menunjuk tiga file spec. Perbedaan ini dicatat sebagai bagian dari hasil, bukan
+diasumsikan sebelum eksperimen.
+
+Pada kategori fault-inducing, teknik \emph{seeded functional defects} digunakan, yaitu
+penyisipan kesalahan fungsional yang terkendali, misalnya mengubah validasi, mengubah
+perhitungan, atau menonaktifkan suatu aturan. Setiap defect terlebih dahulu diuji dengan
+full regression testing. Hanya defect yang benar-benar dapat dideteksi oleh baseline yang
+digunakan untuk mengevaluasi kemampuan deteksi TIA, sehingga kategori ini selalu didahului
+oleh verifikasi bahwa paling sedikit satu test gagal pada full regression testing. Contoh
+skenario perubahan terkontrol beserta hasil seleksi yang diharapkan disajikan pada
+Tabel~\ref{tab:skenario}.
+
+\begin{table}[H]
+  \centering
+  \caption{Contoh skenario perubahan terkontrol}
+  \label{tab:skenario}
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabularx}{\textwidth}{|c|p{2.3cm}|p{4.1cm}|X|}
+    \hline
+    \textbf{ID} & \textbf{Kategori} & \textbf{Contoh file berubah} & \textbf{Ekspektasi hasil seleksi} \\
+    \hline
+    S1 & Dampak sempit & \texttt{app/}\allowbreak\texttt{components/}\allowbreak\texttt{templates/}\allowbreak\texttt{invoice-pdf/}\allowbreak\texttt{invoiceTheme.ts} & Pola langsung menunjuk 3 file spec (06, 07, 14) meskipun terdapat 66 affected modules \\
+    \hline
+    S2 & Dampak luas & \texttt{contexts/}\allowbreak\texttt{Translation}\allowbreak\texttt{Context.tsx} & Pola menunjuk 8 dari 15 file spec dan 47 dari 95 test case \\
+    \hline
+    S3 & Fault-inducing & \texttt{app/}\allowbreak\texttt{components/}\allowbreak\texttt{invoice/}\allowbreak\texttt{form/}\allowbreak\texttt{sections/}\allowbreak\texttt{BillFromSection.tsx} & Pola menunjuk 2 file spec; defek validasi pada data pengirim diharapkan terdeteksi oleh \texttt{01-pengirim-penerima} \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+\section{Protokol Pengukuran dan Metrik Evaluasi}
+
+\subsection{Protokol Pengukuran}
+
+Setiap skenario perubahan terkontrol dijalankan melalui protokol yang sama. Pada setiap
+skenario, kedua strategi dijalankan pada revisi kode yang sama dan lingkungan eksekusi yang
+sama. Full regression testing dijalankan untuk memperoleh hasil baseline, sedangkan
+selective testing berbasis TIA dijalankan untuk memperoleh hasil perlakuan. Rancangan
+perbandingan kedua strategi ditunjukkan pada Gambar~\ref{fig:desain-eksperimen}.
+
+Langkah-langkah protokol pengukuran adalah sebagai berikut.
+
+\begin{enumerate}
+  \item Menyiapkan revisi baseline dan memastikan seluruh automated E2E test dalam kondisi lulus.
+  \item Menerapkan satu skenario perubahan terkontrol pada source code dan mengidentifikasi file yang berubah menggunakan \texttt{git diff}.
+  \item Menyegarkan dependency graph pada revisi yang diuji dan mencatat versi berkas pemetaan yang digunakan.
+  \item Menjalankan full regression testing dan mencatat jumlah test, waktu eksekusi, serta daftar test yang gagal.
+  \item Menjalankan mekanisme seleksi sesuai aturan prioritas dan fallback, lalu mencatat jumlah affected modules, file spec terpilih, jumlah test pada selected suite, serta status fallback apabila terjadi.
+  \item Menjalankan selected test suite dan mencatat jumlah test, waktu eksekusi, serta daftar test yang gagal.
+  \item Menghitung metrik evaluasi berdasarkan hasil kedua strategi.
+  \item Mengembalikan source code ke kondisi baseline menggunakan Git sebelum menjalankan skenario berikutnya.
+  \item Mengulang langkah 2 hingga 8 untuk seluruh skenario perubahan terkontrol.
+\end{enumerate}
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[
+    node distance=10mm and 14mm,
+    start/.style={rectangle, rounded corners, draw=black!70, fill=blue!10,
+      align=center, font=\small, minimum height=9mm, text width=5.2cm},
+    strat/.style={rectangle, rounded corners, draw=black!70, fill=green!8,
+      align=center, font=\small, minimum height=11mm, text width=4.6cm},
+    meas/.style={rectangle, rounded corners, draw=black!70, fill=orange!12,
+      align=center, font=\small, minimum height=9mm, text width=5.2cm},
+    arrow/.style={-{Stealth[length=2.5mm]}, thick, draw=black!70}
+  ]
+    \node[start] (rev) {Revisi kode dengan\\perubahan terkontrol};
+    \node[strat, below=14mm of rev, xshift=-3.2cm] (full) {Full regression testing\\(seluruh 95 test case)};
+    \node[strat, below=14mm of rev, xshift=3.2cm] (sel) {Selective testing\\(selected suite hasil TIA)};
+    \node[meas, below=32mm of rev] (meas) {Pengukuran metrik per skenario};
+    \draw[arrow] (rev) -- (full);
+    \draw[arrow] (rev) -- (sel);
+    \draw[arrow] (full) -- (meas);
+    \draw[arrow] (sel) -- (meas);
+  \end{tikzpicture}
+  \caption{Rancangan perbandingan full regression testing dan selective testing}
+  \label{fig:desain-eksperimen}
+\end{figure}
+
+Gambar~\ref{fig:desain-eksperimen} menunjukkan rancangan perbandingan kedua strategi. Dari
+revisi kode dengan perubahan terkontrol yang sama, full regression testing mengeksekusi
+seluruh test case sebagai baseline, sementara selective testing mengeksekusi selected suite
+hasil TIA. Hasil eksekusi keduanya, meliputi jumlah test, waktu eksekusi, dan status lulus
+atau gagal, dikumpulkan untuk menghitung metrik evaluasi (test reduction, execution-time
+reduction, dan selection correctness) pada setiap skenario.
+
+\subsection{Metrik Evaluasi}
+
+Evaluasi difokuskan pada tiga metrik utama yang menjawab pertanyaan penelitian, yaitu
+\emph{test reduction}, \emph{execution-time reduction}, dan \emph{selection correctness}
+yang dioperasionalkan sebagai retensi deteksi kegagalan. Metrik tersebut mengacu pada
+dimensi evaluasi RTS yang digunakan pada penelitian terdahulu, khususnya \emph{safety} dan
+pengurangan biaya eksekusi \citep{rothermel1996,rothermel1998,frankl2003,shi2019}. Definisi
+operasional dan formula metrik disajikan pada Tabel~\ref{tab:metrik}.
+
+\begin{table}[H]
+  \centering
+  \caption{Definisi operasional dan formula metrik evaluasi}
+  \label{tab:metrik}
+  \small
+  \begin{tabularx}{\textwidth}{|>{\RaggedRight\arraybackslash}p{3.5cm}|>{\RaggedRight\arraybackslash}p{4.8cm}|X|}
+    \hline
+    \textbf{Metrik} & \textbf{Definisi} & \textbf{Formula} \\
+    \hline
+    Test reduction & Persentase pengurangan jumlah test yang dieksekusi dibandingkan baseline & $\frac{N_{full} - N_{sel}}{N_{full}} \times 100\%$ \\
+    \hline
+    Execution-time reduction & Persentase pengurangan waktu eksekusi dibandingkan baseline & $\frac{T_{full} - T_{sel}}{T_{full}} \times 100\%$ \\
+    \hline
+    Selection correctness (retensi deteksi kegagalan) & Proporsi test gagal pada baseline yang tetap termasuk dalam selected test suite & $\frac{|Fail_{full} \cap Sel|}{|Fail_{full}|}$ \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+Keterangan: $N_{full}$ adalah jumlah test pada full regression testing, yaitu 95 test case;
+$N_{sel}$ adalah jumlah test pada selected test suite, yang dihitung dari total test case
+pada file spec yang terpilih; $T_{full}$ adalah waktu eksekusi full regression testing;
+$T_{sel}$ adalah waktu eksekusi selected test suite; $Fail_{full}$ adalah himpunan test yang
+gagal pada full regression testing; dan $Sel$ adalah himpunan test case yang termasuk dalam
+selected test suite. Waktu eksekusi diukur sebagai durasi proses menjalankan Playwright dari
+awal hingga selesai pada konfigurasi yang sama, sehingga mencakup waktu \emph{startup} dan
+waktu eksekusi test. Metrik \emph{test reduction} menjawab pertanyaan penelitian pertama,
+metrik \emph{execution-time reduction} menjawab pertanyaan penelitian kedua, dan metrik
+\emph{selection correctness} menjawab pertanyaan penelitian ketiga.
+
+Perhitungan retensi menggunakan irisan antara test yang gagal pada baseline dan himpunan
+test yang dieksekusi, bukan irisan dengan test yang gagal pada selected suite. Pilihan ini
+menghindari distorsi akibat \emph{flakiness}: test yang terpilih dan seharusnya gagal tetap
+dihitung sebagai tertangkap walaupun pada eksekusi selected suite test tersebut lulus karena
+gangguan non-deterministik. Daftar test gagal pada kedua strategi tetap dicatat dan
+dilaporkan, sehingga kasus semacam itu dapat diidentifikasi secara terpisah.
+
+Nilai \emph{selection correctness} yang tinggi menunjukkan bahwa selected test suite tetap
+mampu mendeteksi kegagalan yang terdeteksi oleh full regression testing. Sebaliknya, nilai
+yang rendah menunjukkan adanya test relevan yang tidak terpilih sehingga berpotensi
+menyebabkan kegagalan tidak terdeteksi. Selain nilai agregat, test yang terlewat
+(\emph{missed tests}) dianalisis untuk mengetahui penyebabnya, termasuk kemungkinan penyebab
+pada pemetaan, pada dependency graph, atau pada granularitas file spec.
+
+\emph{Precision} seleksi, yaitu proporsi test terpilih yang benar-benar relevan, tidak diukur
+pada penelitian ini. Pengukuran precision memerlukan \emph{ground truth} relevansi untuk
+automated E2E test, yang tidak tersedia tanpa instrumentasi cakupan atau pencatatan jejak
+eksekusi per test \citep{white2020,elsner2022e2e}. Konsekuensinya, penelitian ini hanya dapat
+menyatakan sejauh mana test yang mendeteksi kegagalan tetap tertangkap, dan tidak dapat
+menyatakan seberapa banyak test terpilih yang sebenarnya tidak diperlukan. Keterbatasan ini
+dinyatakan secara eksplisit dan diperhitungkan dalam interpretasi hasil.
+
+\section{Analisis Data dan Ancaman terhadap Validitas}
+\label{sec:validitas}
+
+\subsection{Analisis Data}
+
+Analisis data dilakukan secara deskriptif. Untuk setiap skenario perubahan terkontrol,
+dihitung nilai \emph{test reduction}, \emph{execution-time reduction}, dan \emph{selection
+correctness}. Hasil per skenario kemudian dirangkum dalam tabel ringkasan dan dihitung nilai
+rata-rata serta median untuk memperoleh gambaran umum karakteristik pendekatan. Analisis
+juga mempertimbangkan kategori skenario, yaitu dampak sempit, dampak luas, dan
+fault-inducing, untuk melihat bagaimana karakteristik dependency dan pemetaan memengaruhi
+efektivitas seleksi test. Selain nilai agregat, dilaporkan pula jumlah kejadian fallback dan
+jumlah file spec yang terpilih per skenario, karena kedua besaran tersebut menjelaskan
+sumber variasi hasil antar skenario.
+
+\subsection{Ancaman terhadap Validitas}
+
+Ancaman terhadap validitas diidentifikasi berdasarkan kerangka validitas eksperimen
+perangkat lunak, yang mencakup validitas konstruk, validitas internal, validitas eksternal,
+dan validitas kesimpulan \citep{sjoberg2022,vegas2015}. Ancaman tersebut beserta strategi mitigasinya
+disajikan pada Tabel~\ref{tab:validitas}.
+
+\begin{table}[H]
+  \centering
+  \caption{Ancaman terhadap validitas dan mitigasi}
+  \label{tab:validitas}
+  \small
+  \begin{tabularx}{\textwidth}{|>{\RaggedRight\arraybackslash}p{2.6cm}|>{\RaggedRight\arraybackslash}p{5.6cm}|>{\RaggedRight\arraybackslash}X|}
+    \hline
+    \textbf{Jenis validitas} & \textbf{Ancaman} & \textbf{Mitigasi} \\
+    \hline
+    Konstruk & Pemetaan modul ke test disusun manual sehingga keputusan pemetaan bergantung pada peneliti; dependency statis tidak menangkap hubungan runtime; \emph{precision} seleksi tidak diukur & Pemetaan dibekukan dan dilampirkan; prosedur konstruksi, kriteria kelengkapan, dan validasi tiga lapis ditetapkan; fallback konservatif diterapkan; \emph{precision} dinyatakan sebagai keterbatasan \\
+    \hline
+    Internal & Kebisingan lingkungan eksekusi, cache, urutan eksekusi, dan \emph{flakiness}; dependency graph disegarkan pada revisi yang diuji & Kedua strategi dijalankan pada revisi dan lingkungan yang sama; satu \emph{worker} tanpa retry; pengulangan eksekusi; \emph{green baseline}; perubahan terkontrol dipilih agar tidak mengubah struktur \emph{import} secara signifikan \\
+    \hline
+    Eksternal & Hanya satu aplikasi, satu framework, satu stack teknologi, dan satu viewport desktop & Generalisasi dinyatakan sebagai keterbatasan; konteks, versi, dan konfigurasi didokumentasikan agar dapat direplikasi \\
+    \hline
+    Kesimpulan & Jumlah skenario perubahan terbatas dan skenario dipilih oleh peneliti & Skenario mewakili tiap kategori; hasil dilaporkan per skenario; kategori ditentukan berdasarkan hasil seleksi yang terukur \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+Ancaman konstruk mendapat perhatian utama karena pemetaan memegang peran besar dalam
+menentukan hasil seleksi. Pemetaan yang terlalu longgar akan menaikkan jumlah test yang
+dieksekusi, sedangkan pemetaan yang terlalu ketat berpotensi menghilangkan test yang
+seharusnya dijalankan. Kedua arah kesalahan tersebut memengaruhi interpretasi metrik, sehingga
+pemetaan diperlakukan sebagai artefak yang dapat diperiksa ulang dan bukan sebagai asumsi
+yang tersembunyi \citep{white2020,sjoberg2022}.
+
+Selain itu, seleksi dilakukan pada granularitas file spec. Mekanisme tidak memilih test case
+individual di dalam file spec, sehingga file spec yang terpilih selalu membawa seluruh test
+case-nya. Batas granularitas ini menjelaskan mengapa nilai test reduction pada penelitian ini
+merupakan batas bawah dari pengurangan yang mungkin dicapai apabila seleksi dilakukan pada
+tingkat test case.
+
+Berdasarkan uraian pada bab ini, rancangan penelitian telah mencakup objek dan lingkungan
+penelitian, variabel, baseline automated E2E testing, mekanisme dependency-based TIA,
+pemetaan modul ke automated E2E test beserta kriteria kelengkapan dan validasinya, aturan
+seleksi test dan fallback, skenario perubahan terkontrol, protokol pengukuran, metrik
+evaluasi, serta analisis data dan ancaman terhadap validitas. Rancangan ini menjadi acuan
+pelaksanaan eksperimen dan pelaporan hasil pada tahap penelitian berikutnya.

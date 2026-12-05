@@ -1,0 +1,28 @@
+\documentclass[border=8pt]{standalone}
+\input{pre-big.tex}
+\hyphenpenalty=10000
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \path[use as bounding box] (0,0) rectangle (12,10);
+
+  \tikzset{
+    head/.style={rectangle, rounded corners=12pt, fill=navy, text=white, font=\large\bfseries,
+      minimum width=3.4cm, minimum height=1.1cm, align=center},
+    met/.style={rectangle, rounded corners=4pt, draw=navy!45, fill=pale, align=center,
+      text width=3.4cm, minimum height=1.6cm, font=\normalsize, inner sep=3pt}
+  }
+
+  \node[head] at (2.3,8.5) {RQ1};
+  \node[head] at (6.0,8.5) {RQ2};
+  \node[head] at (9.7,8.5) {RQ3};
+
+  \node[met] at (2.3,6.5) {Test reduction};
+  \node[met] at (2.3,4.4) {Waktu total};
+
+  \node[met] at (6.0,6.5) {Retensi deteksi};
+  \node[met] at (6.0,4.4) {Detection per fault};
+
+  \node[met] at (9.7,6.5) {Komposisi peta};
+  \node[met] at (9.7,4.4) {Rasio fallback};
+\end{tikzpicture}
+\end{document}

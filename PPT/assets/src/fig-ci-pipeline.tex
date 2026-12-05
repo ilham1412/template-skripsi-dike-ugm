@@ -1,0 +1,17 @@
+\documentclass[border=8pt]{standalone}
+\input{pre-big.tex}
+\hyphenpenalty=10000
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \path[use as bounding box] (0,0) rectangle (12,10);
+
+  \node[dark, text width=7.4cm] (a) at (5.6,8.9) {Commit / Pull Request};
+  \node[big, text width=7.4cm, below=0.8cm of a] (b) {Build + start server};
+  \node[hot, text width=7.4cm, below=0.8cm of b] (c) {Full E2E suite};
+  \node[big, text width=7.4cm, below=0.8cm of c, fill=gray!10, draw=gray!55] (d) {Feedback lambat};
+
+  \foreach \i/\j in {a/b,b/c,c/d} { \draw[arrow] (\i) -- (\j); }
+
+  \node[font=\large, text=danger, align=left, text width=2.6cm] at (10.9,6.2) {95 test\\setiap\\perubahan};
+\end{tikzpicture}
+\end{document}

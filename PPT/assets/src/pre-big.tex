@@ -1,0 +1,26 @@
+% Gaya "poster": teks besar, sedikit elemen, tanpa keterangan kecil
+\usepackage[T1]{fontenc}
+\usepackage{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{amssymb}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc,fit,backgrounds,decorations.pathreplacing}
+
+\definecolor{navy}{HTML}{123B6D}
+\definecolor{mid}{HTML}{1E5AA8}
+\definecolor{sky}{HTML}{4A90D9}
+\definecolor{pale}{HTML}{E8EEF7}
+\definecolor{gold}{HTML}{C9A227}
+\definecolor{danger}{HTML}{C0392B}
+\definecolor{ok}{HTML}{2E7D4F}
+\definecolor{gray}{HTML}{6B7280}
+
+\tikzset{
+  big/.style={rectangle, rounded corners=4pt, draw=navy!55, fill=pale, align=center,
+    minimum height=1.45cm, font=\large, inner sep=5pt},
+  dark/.style={big, draw=navy, fill=navy, text=white, font=\large\bfseries},
+  good/.style={big, draw=ok!65, fill=ok!10},
+  hot/.style={big, draw=danger!60, fill=danger!7},
+  arrow/.style={-{Stealth[length=3.4mm, width=2.2mm]}, very thick, draw=navy!70},
+  dashedarrow/.style={-{Stealth[length=3.4mm, width=2.2mm]}, very thick, dashed, draw=danger!75}
+}

@@ -1,0 +1,61 @@
+\chapter{JADWAL PENELITIAN}
+
+\section{Jadwal Penelitian}
+
+Penelitian ini direncanakan berlangsung selama empat bulan, yaitu November hingga Februari,
+dengan tahapan yang dijelaskan pada Bab III. Setiap bulan dibagi menjadi empat minggu,
+sehingga jadwal pelaksanaan disusun menggunakan Gantt Chart berbasis minggu. Tahapan yang
+direncanakan meliputi penyiapan objek dan suite E2E dasar, penyiapan fixture perekaman coverage,
+pembangunan dan pembekuan peta coverage, pilot fault injection, pembekuan protokol dan
+skenario, eksekusi ketiga strategi, validasi pada CI, analisis data, dan penulisan laporan
+akhir. Kegiatan yang dilaksanakan pada suatu minggu ditandai dengan sel berwarna, sebagaimana
+disajikan pada Tabel~\ref{tab:jadwal}.
+
+\begin{table}[H]
+\centering
+\caption{Jadwal penelitian dalam bentuk Gantt Chart berbasis minggu}
+\label{tab:jadwal}
+\small
+\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}X|*{16}{>{\centering\arraybackslash}p{0.34cm}|}}
+\hline
+\multirow{2}{*}{\textbf{Kegiatan}} & \multicolumn{4}{c|}{\textbf{November}} & \multicolumn{4}{c|}{\textbf{Desember}} & \multicolumn{4}{c|}{\textbf{Januari}} & \multicolumn{4}{c|}{\textbf{Februari}} \\
+\cline{2-17}
+ & \textbf{1} & \textbf{2} & \textbf{3} & \textbf{4} & \textbf{1} & \textbf{2} & \textbf{3} & \textbf{4} & \textbf{1} & \textbf{2} & \textbf{3} & \textbf{4} & \textbf{1} & \textbf{2} & \textbf{3} & \textbf{4} \\
+\hline
+Studi Literatur dan Penetapan Ruang Lingkup & \cellcolor{gantt1} & \cellcolor{gantt1} & & & & & & & & & & & & & & \\
+\hline
+Penyiapan Objek dan Suite E2E Dasar & \cellcolor{gantt2} & \cellcolor{gantt2} & \cellcolor{gantt2} & & & & & & & & & & & & & \\
+\hline
+Penyusunan dan Pembekuan Peta Manual & & \cellcolor{gantt3} & \cellcolor{gantt3} & & & & & & & & & & & & & \\
+\hline
+Penyiapan Fixture Perekaman Coverage & & & \cellcolor{gantt9} & \cellcolor{gantt9} & & & & & & & & & & & & \\
+\hline
+Pembangunan dan Pembekuan Peta Coverage & & & & \cellcolor{gantt4} & \cellcolor{gantt4} & & & & & & & & & & & \\
+\hline
+Pilot Fault Injection dan Penetapan Skenario & & & & & \cellcolor{gantt5} & \cellcolor{gantt5} & & & & & & & & & & \\
+\hline
+Pembekuan Protokol, Ambang, Aturan, dan Skenario & & & & & & \cellcolor{gantt6} & \cellcolor{gantt6} & & & & & & & & & \\
+\hline
+Eksekusi Full, Manual, dan Coverage pada Skenario & & & & & & & \cellcolor{gantt7} & \cellcolor{gantt7} & \cellcolor{gantt7} & \cellcolor{gantt7} & & & & & & \\
+\hline
+Validasi pada Continuous Integration & & & & & & & & & & \cellcolor{gantt8} & \cellcolor{gantt8} & & & & & \\
+\hline
+Analisis Data dan Evaluasi & & & & & & & & & & & \cellcolor{gantt10} & \cellcolor{gantt10} & \cellcolor{gantt10} & & & \\
+\hline
+Penulisan Laporan Akhir & \cellcolor{gantt11} & \cellcolor{gantt11} & \cellcolor{gantt11} & \cellcolor{gantt11} & \cellcolor{gantt11} & \cellcolor{gantt11} & \cellcolor{gantt11} & \cellcolor{gantt11} & \cellcolor{gantt11} & \cellcolor{gantt11} & \cellcolor{gantt11} & \cellcolor{gantt11} & \cellcolor{gantt11} & \cellcolor{gantt11} & \cellcolor{gantt11} & \cellcolor{gantt11} \\
+\hline
+\end{tabularx}
+\end{table}
+
+Keterangan:
+\begin{itemize}
+    \item Sel berwarna menandakan kegiatan dilaksanakan pada minggu tersebut, dan setiap
+          kegiatan menggunakan warna yang berbeda.
+    \item Angka 1--4 pada setiap bulan menyatakan minggu ke-1 sampai minggu ke-4.
+    \item Penelitian direncanakan berlangsung selama empat bulan, yaitu November sampai
+          Februari. Rentang ini masih bersifat sementara dan akan disesuaikan dengan kalender
+          akademik.
+    \item Penulisan laporan dilakukan secara paralel sepanjang penelitian.
+\end{itemize}

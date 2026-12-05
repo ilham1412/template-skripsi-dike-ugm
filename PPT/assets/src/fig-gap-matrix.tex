@@ -1,0 +1,26 @@
+\documentclass[border=8pt]{standalone}
+\input{pre-big.tex}
+\hyphenpenalty=10000
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \path[use as bounding box] (0,0) rectangle (12,10);
+
+  \node[rectangle, rounded corners=5pt, draw=navy!25, fill=navy!4, minimum width=4.6cm, minimum height=2.9cm] at (3.7,7.3) {};
+  \node[font=\Large\bfseries, text=navy] at (3.7,7.9) {File + unit};
+  \node[font=\large, text=gray] at (3.7,6.9) {Peng, Elsner};
+
+  \node[rectangle, rounded corners=5pt, draw=gold!75, fill=gold!15, minimum width=4.6cm, minimum height=2.9cm] at (8.8,7.3) {};
+  \node[font=\Large\bfseries, text=gold!75!black] at (8.8,7.9) {File + E2E};
+  \node[font=\large\bfseries, text=gold!75!black] at (8.8,6.9) {Penelitian ini};
+
+  \node[rectangle, rounded corners=5pt, draw=navy!25, fill=navy!4, minimum width=4.6cm, minimum height=2.9cm] at (3.7,3.6) {};
+  \node[font=\Large\bfseries, text=navy] at (3.7,4.2) {Method + unit};
+  \node[font=\large, text=gray] at (3.7,3.2) {Zhang};
+
+  \node[rectangle, rounded corners=5pt, draw=navy!25, fill=navy!4, minimum width=4.6cm, minimum height=2.9cm] at (8.8,3.6) {};
+  \node[font=\Large\bfseries, text=navy] at (8.8,4.2) {Trace + E2E};
+  \node[font=\large, text=gray] at (8.8,3.2) {Elsner};
+
+  \node[font=\large, text=navy, align=center] at (6.2,1.4) {konteks pengujian $\rightarrow$};
+\end{tikzpicture}
+\end{document}

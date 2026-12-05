@@ -1,0 +1,21 @@
+\documentclass[border=8pt]{standalone}
+\input{pre-big.tex}
+\hyphenpenalty=10000
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \path[use as bounding box] (0,0) rectangle (12,10);
+
+  \draw[very thick, navy!60, -{Stealth[length=4mm]}] (0.8,6.0) -- (11.3,6.0);
+
+  \foreach \x/\yr/\lab/\pos in {1.6/2010/{RTS review}/below,4.0/2015/{dependency}/above,6.4/2022/{TIA di CI}/below,8.4/2025/{Playwright}/above} {
+    \fill[navy] (\x,6.0) circle (5pt);
+    \node[font=\Large\bfseries, text=navy, \pos=0.35cm] at (\x,6.0) {\yr};
+    \node[font=\large, text=gray, \pos=0.95cm] at (\x,6.0) {\lab};
+  }
+
+  \node[star, star points=5, star point ratio=2.2, fill=gold, draw=gold!80, minimum size=0.7cm] at (10.3,6.0) {};
+  \node[font=\large\bfseries, text=gold!75!black, below=0.3cm] at (10.3,6.0) {Penelitian ini};
+
+  \node[font=\Large\bfseries, text=navy, align=center, text width=9cm] at (6,2.0) {Kombinasi E2E + peta modul--spec\\[2pt]belum dievaluasi};
+\end{tikzpicture}
+\end{document}

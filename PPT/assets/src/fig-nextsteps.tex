@@ -1,0 +1,18 @@
+\documentclass[border=8pt]{standalone}
+\input{pre-big.tex}
+\hyphenpenalty=10000
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \path[use as bounding box] (0,0) rectangle (12,10);
+
+  \tikzset{nx/.style={rectangle, rounded corners=5pt, draw=navy!45, fill=pale, align=center,
+    text width=8.6cm, minimum height=1.5cm, font=\large, inner sep=5pt}}
+
+  \node[nx] (a) at (5.8,8.6) {\textbf{1}\quad Bekukan artefak};
+  \node[nx] (b) at (5.8,6.8) {\textbf{2}\quad Jalankan 3 strategi};
+  \node[nx] (c) at (5.8,5.0) {\textbf{3}\quad Hitung metrik};
+  \node[nx, fill=gold!12, draw=gold!70] (d) at (5.8,3.2) {\textbf{4}\quad Validasi CI};
+
+  \foreach \i/\j in {a/b,b/c,c/d} { \draw[arrow] (\i) -- (\j); }
+\end{tikzpicture}
+\end{document}

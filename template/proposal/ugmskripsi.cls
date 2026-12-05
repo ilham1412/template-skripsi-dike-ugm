@@ -326,14 +326,14 @@ pada tanggal \expandafter{\@examdate}\\
 Susunan Tim Penguji\\
 
 \vspace{4.0cm}
-\begin{tabular}{p{7cm}p{7cm}}
+\begin{tabular}{p{6.6cm}p{6.6cm}}
 \@firstsupervisor&\@firstexaminer\\
 Pembimbing & Ketua Penguji
 \end{tabular}
 
 \bigskip
 \vspace{3.0cm}
-\begin{tabular}{p{7cm}p{7cm}}
+\begin{tabular}{p{6.6cm}p{6.6cm}}
 &\@secondexaminer\\
 &Anggota Penguji
 \end{tabular}

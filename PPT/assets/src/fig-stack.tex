@@ -1,0 +1,16 @@
+\documentclass[border=8pt]{standalone}
+\input{pre-big.tex}
+\hyphenpenalty=10000
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \path[use as bounding box] (0,0) rectangle (12,10);
+
+  \tikzset{lay/.style={rectangle, rounded corners=5pt, minimum width=9.6cm, minimum height=1.7cm,
+    align=center, font=\large, inner sep=6pt}}
+
+  \node[lay, fill=navy, draw=navy, text=white, font=\large\bfseries] at (6,8.3) {Aplikasi: Invoify};
+  \node[lay, fill=sky!20, draw=sky!55] at (6,6.2) {Pengujian: Playwright};
+  \node[lay, fill=sky!10, draw=sky!45] at (6,4.1) {Analisis: dependency-cruiser};
+  \node[lay, fill=gray!10, draw=gray!50] at (6,2.0) {Lingkungan: Windows 11};
+\end{tikzpicture}
+\end{document}
